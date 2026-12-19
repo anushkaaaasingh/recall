@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 (Week 1). Task 1.1 in PR #1 (CI green); Task 1.2 in PR #2
+- **Current phase:** Phase 1 (Week 1). Tasks 1.1 and 1.2 merged; Task 1.3 in PR #3
 - **Last updated:** 2026-12-19
-- **Local run status:** Tooling verified (format, lint, typecheck, test pass); no runnable app yet
+- **Local run status:** API starts locally (`pnpm dev:server`); `/api/health` and `/api/ready` verified against Docker MongoDB
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -27,6 +27,63 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-19 — Task 1.3: server foundation
+
+**Goal:**
+
+- A runnable, tested Express API skeleton: validated config, security middleware, logging, error envelope, MongoDB, health/readiness.
+
+**Implemented:**
+
+- `loadEnv()`: Zod-validated env (NODE_ENV, PORT, CLIENT_ORIGIN list, MONGODB_URI, LOG_LEVEL, TRUST_PROXY). It fails fast, naming the variable but never printing its value, and requires https origins in production.
+- `createApp()` factory: helmet, exact-origin CORS with credentials, 100 kb JSON limit, cookie-parser, `trust proxy`, no `x-powered-by`.
+- pino logger with redaction; pino-http request logs (id, method, path, status, duration; no bodies or query strings); `X-Request-Id` on every response.
+- `AppError`, `sendSuccess`/`sendError`, `parseInput()`; error handler maps AppError, malformed JSON (400), oversized body (413) and unknown errors (generic 500, logged with request id); 404 handler.
+- MongoDB connect/disconnect, `isMongoReady()` ping with timeout, `sanitizeFilter` and `strictQuery` on.
+- `GET /api/health` (liveness) and `GET /api/ready` (MongoDB ping, 503 when down).
+- `api.ts` entrypoint with graceful SIGTERM/SIGINT shutdown (10 s cap) and unhandled-rejection handling.
+- Scripts: `pnpm dev:server` (tsx watch + pino-pretty, loads root `.env`), `pnpm build` (tsup), `start`. CI now also runs `pnpm build`.
+
+**Files changed:**
+
+- `apps/server/src/{api.ts, app.ts}`, `src/config/env.ts`, `src/db/mongo.ts`, `src/lib/{errors,http,logger}.ts`, `src/middleware/{errorHandler,requestLogger}.ts`, `src/modules/health/health.routes.ts`
+- `apps/server/test/{app,env,logger,mongo}.test.ts`, `test/helpers/{app,mongo}.ts` (removed `test/workspace.test.ts` smoke test)
+- `apps/server/{package.json, tsconfig.json, tsup.config.ts, vitest.config.ts}`
+- Root: `package.json`, `pnpm-workspace.yaml` (`onlyBuiltDependencies`), `pnpm-lock.yaml`, `eslint.config.js` (test-file override), `.env.example`, `.github/workflows/ci.yml`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # All matched files use Prettier code style!
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 27, web 1, server 31: all passed
+pnpm build          # ESM build success
+# Manual: built API against Docker MongoDB on :4100
+curl /api/health    # 200 {"success":true,"data":{"status":"ok"}} + X-Request-Id
+curl /api/ready     # 200 {"success":true,"data":{"status":"ready"}}
+curl /api/nope      # 404 NOT_FOUND envelope
+kill -TERM          # "Shutting down" -> "MongoDB disconnected" -> "Shutdown complete"
+MONGODB_URI=postgres://u:hunter2@x node dist/api.js
+                    # exit 1; names CLIENT_ORIGIN and MONGODB_URI; value not printed
+pnpm dev:server     # starts, /api/ready 200, pretty logs
+```
+
+**Tests / checks:**
+
+- 59 tests in total, all passing. Server coverage: env validation (defaults, missing, malformed origins, prod https, secrets not echoed), health/ready (200/503, no detail leak), request IDs, security headers, CORS allow/deny, 404/400/413/500 envelopes, AppError pass-through, `parseInput` field errors, log redaction, Mongo readiness lifecycle, operator-injection rejection.
+- Bug found by tests and fixed: a malformed `CLIENT_ORIGIN` crashed validation (`new URL` threw) instead of reporting an error.
+
+**Known issues:**
+
+- `mongodb-memory-server` can't download `mongod` in the Claude dev container (host blocked), so tests there use `MONGOMS_SYSTEM_BINARY` with the binary copied from the Atlas Local image. CI and normal machines download it automatically.
+- Rate limiting and auth arrive in Task 1.4.
+
+**Next exact task:**
+
+- Task 1.4, authentication API: User and Session models, argon2id, signup/login/logout/me, `requireAuth`, Origin-check CSRF, auth rate limits. Acceptance and tests as in `docs/PHASE1_PLAN.md` §4.
 
 ### 2026-12-19 — Task 1.2: shared auth schemas and API types
 
@@ -64,7 +121,7 @@ pnpm test           # shared 27 passed (5 files), web 1 passed, server 1 passed
 
 **Known issues:**
 
-- PR #2 is stacked on PR #1; retarget to `main` after #1 merges.
+- None open (PR #2 was retargeted to `main` and merged).
 
 **Next exact task:**
 
