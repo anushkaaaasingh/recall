@@ -184,7 +184,7 @@ Use environment variables validated at startup. Expected categories:
 
 - Runtime: `NODE_ENV`, `PORT`, `CLIENT_ORIGIN`.
 - Database: `MONGODB_URI`.
-- Auth: `JWT_SECRET` or session secret, cookie settings.
+- Auth: `SESSION_TTL_DAYS`, `COOKIE_SECURE`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MINUTES`. Sessions are opaque random tokens stored hashed in MongoDB (D3), so no signing secret is needed.
 - Queue: `REDIS_URL`.
 - Storage: provider credentials/bucket or local storage directory.
 - AI: provider name, API key, embedding model, chat model.
