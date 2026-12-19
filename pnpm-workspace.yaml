@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+# Packages allowed to run install scripts. mongodb-memory-server is excluded on
+# purpose: it downloads its MongoDB binary lazily on first use instead.
+onlyBuiltDependencies:
+  - esbuild

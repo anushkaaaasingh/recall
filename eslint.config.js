@@ -28,6 +28,14 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
+    // Supertest and similar return `any` bodies; asserting on them is the point of a test.
+    files: ["**/test/**/*.ts", "**/*.test.ts", "**/*.test.tsx"],
+    rules: {
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+    },
+  },
+  {
     files: ["**/*.js", "**/*.config.ts"],
     ...tseslint.configs.disableTypeChecked,
   },
