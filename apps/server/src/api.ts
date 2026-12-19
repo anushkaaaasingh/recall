@@ -1,0 +1,59 @@
+import type { Server } from "node:http";
+import { createApp } from "./app";
+import { EnvValidationError, loadEnv } from "./config/env";
+import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
+import { createLogger } from "./lib/logger";
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+async function main(): Promise<void> {
+  const env = loadEnv();
+  const logger = createLogger(env);
+
+  await connectMongo(env.MONGODB_URI, logger);
+  const app = createApp({ env, logger, checkReadiness: () => isMongoReady() });
+
+  const server: Server = app.listen(env.PORT, () => {
+    logger.info({ port: env.PORT, env: env.NODE_ENV }, "API listening");
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, "Shutting down");
+    const force = setTimeout(() => {
+      logger.error("Graceful shutdown timed out; forcing exit");
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    force.unref();
+    server.close(() => {
+      disconnectMongo()
+        .then(() => {
+          logger.info("Shutdown complete");
+          process.exit(0);
+        })
+        .catch((err: unknown) => {
+          logger.error({ err }, "Error while disconnecting MongoDB");
+          process.exit(1);
+        });
+    });
+  };
+  process.on("SIGTERM", () => {
+    shutdown("SIGTERM");
+  });
+  process.on("SIGINT", () => {
+    shutdown("SIGINT");
+  });
+  process.on("unhandledRejection", (reason) => {
+    logger.fatal({ err: reason }, "Unhandled promise rejection");
+    shutdown("unhandledRejection");
+  });
+}
+
+main().catch((err: unknown) => {
+  // The logger may not exist yet (e.g. invalid env), so write plainly to stderr.
+  if (err instanceof EnvValidationError) console.error(err.message);
+  else console.error("Failed to start API:", err);
+  process.exit(1);
+});

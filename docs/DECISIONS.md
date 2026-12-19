@@ -20,3 +20,14 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Node.** CI and `.nvmrc` use Node 24 LTS; `engines` allows `>=22.12` (Vitest 5 minimum).
 - **Local vector search verified (2026-12-19).** On `mongodb-atlas-local:8`, a `vectorSearch` index was created with `createSearchIndex` and a `$vectorSearch` query returned scored results. The dev "fallback" from `ARCHITECTURE.md` §5 should therefore not be needed locally; re-verify against Atlas before Week 3.
 - **Shared package is consumed as TypeScript source** (`exports` points to `src/index.ts`). Fine for Vite, Vitest and `tsx`; the server production build (Task 1.3) must bundle it.
+
+## 2026-12-19 — Task 1.3 server foundation
+
+- **Express 5.3** for native async error propagation (rejected promises reach the error handler without wrappers).
+- **pino + pino-http** for structured JSON logs. Request bodies and query strings are never logged; credentials and cookies are redacted by path. `pino-pretty` is used only in `pnpm dev:server`.
+- **Request IDs:** a well-formed upstream `X-Request-Id` (8–64 of `[A-Za-z0-9-]`) is reused, otherwise a UUID is generated. Always returned in the `X-Request-Id` response header.
+- **Validation in handlers via `parseInput(schema, input)`** rather than a middleware that mutates `req`. Express 5 makes `req.query` read-only, and calling the parser inside the handler keeps the parsed type visible to TypeScript.
+- **Mongoose `sanitizeFilter: true` globally.** Query operators arriving inside user input are wrapped in `$eq`, so the query fails closed. Code that builds operators deliberately must use `mongoose.trusted()`.
+- **Error mapping not covered by API_SPEC:** oversized bodies return `413` with `VALIDATION_ERROR`, malformed JSON `400 VALIDATION_ERROR`, and `/api/ready` failures `503 INTERNAL_ERROR`. The spec has no dedicated codes for these; adding them would change the shared contract for little benefit.
+- **Production build:** `tsup` bundles `src/api.ts` and the shared package (which ships TypeScript source) into `dist/api.js`. Other dependencies stay external.
+- **Lint:** in test files, `no-unsafe-member-access` and `no-unsafe-assignment` are off, because Supertest bodies are `any` and asserting on them is the point of the test. They stay on everywhere else.

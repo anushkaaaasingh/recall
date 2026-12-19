@@ -1,0 +1,47 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type Express } from "express";
+import helmet from "helmet";
+import type { Logger } from "pino";
+import type { Env } from "./config/env";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { requestLogger } from "./middleware/requestLogger";
+import { healthRouter, type ReadinessCheck } from "./modules/health/health.routes";
+
+export const JSON_BODY_LIMIT = "100kb";
+
+export type AppDeps = {
+  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY">;
+  logger: Logger;
+  checkReadiness: ReadinessCheck;
+};
+
+/** Builds the Express app without listening, so tests can drive it with Supertest. */
+export function createApp({ env, logger, checkReadiness }: AppDeps): Express {
+  const app = express();
+
+  app.set("trust proxy", env.TRUST_PROXY);
+  app.disable("x-powered-by");
+
+  app.use(requestLogger(logger));
+  app.use(helmet());
+  app.use(
+    cors({
+      // Exact-match allow-list. Disallowed origins get no CORS headers, so browsers block them.
+      origin: env.CLIENT_ORIGIN,
+      credentials: true,
+      exposedHeaders: ["X-Request-Id"],
+    }),
+  );
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
+  app.use(cookieParser());
+
+  const api = express.Router();
+  api.use(healthRouter(checkReadiness));
+  app.use("/api", api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
