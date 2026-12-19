@@ -154,8 +154,10 @@ recall/
 Each task is one reviewable commit (or PR). Each lists files, acceptance criteria and tests. I'll restate files and criteria before starting each one.
 
 ### Task 1.1 — Repository bootstrap and tooling
+
 **Files:** `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`, `.editorconfig`, `.nvmrc`, `.gitignore`, `.env.example`, `docker-compose.yml` (MongoDB only for now), `.github/workflows/ci.yml`, `docs/*` moved in, `README.md` (setup section).
 **Acceptance criteria:**
+
 - `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test` all succeed on a clean clone (with zero or trivial tests).
 - `tsconfig.base.json` has `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes` (drop the last if it fights Mongoose, and record why).
 - `.gitignore` covers `.env*` except `.env.example`, `node_modules`, build output, local uploads.
@@ -163,28 +165,34 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 - `docker compose up -d` gives a reachable local MongoDB.
 
 ### Task 1.2 — Shared package
+
 **Files:** `packages/shared/src/{errors.ts, schemas/auth.ts, schemas/common.ts, types/api.ts, index.ts}`, package config.
 **Acceptance criteria:**
+
 - `ErrorCode` union matches API_SPEC §9.
 - `ApiSuccess<T>` / `ApiError` envelope types.
 - `signupSchema` (name 1–100 chars trimmed, email normalised lowercase/trimmed, password 12–128 chars), `loginSchema`, `publicUserSchema` (no `passwordHash`).
 - Builds and is importable by `web` and `server`.
-**Tests:** schema accepts valid input, rejects bad email, short/overlong password, normalises email case and whitespace.
+  **Tests:** schema accepts valid input, rejects bad email, short/overlong password, normalises email case and whitespace.
 
 ### Task 1.3 — Server foundation
+
 **Files:** `apps/server/src/{api.ts, app.ts, config/env.ts, db/mongo.ts, lib/errors.ts, lib/http.ts, middleware/{requestId,logger,validate,error,notFound}.ts}`, `modules/health/routes.ts`.
 **Acceptance criteria:**
+
 - Env validated with Zod at startup; missing/invalid vars stop the process with a clear message that never prints secret values.
 - `createApp()` returns an app without listening (for Supertest); `api.ts` connects Mongo, listens, and shuts down gracefully on SIGTERM/SIGINT.
 - `helmet`, JSON body limit (e.g. 100 kb), `cors` restricted to `CLIENT_ORIGIN` with credentials, `cookie-parser`, `trust proxy` configurable.
 - Request ID on every request and response header; pino logs route, status, duration; redacts `authorization`, `cookie`, `password`, `token`.
 - All errors use the envelope; unknown routes give `404 NOT_FOUND`; unexpected errors give `500 INTERNAL_ERROR` with no stack or internal message.
 - `GET /api/health` → 200; `GET /api/ready` → 200 if Mongo pings, 503 otherwise.
-**Tests:** env schema (valid/missing/invalid), health, ready (up and down), 404 envelope, thrown error produces sanitised 500, validation middleware produces `400 VALIDATION_ERROR`.
+  **Tests:** env schema (valid/missing/invalid), health, ready (up and down), 404 envelope, thrown error produces sanitised 500, validation middleware produces `400 VALIDATION_ERROR`.
 
 ### Task 1.4 — Authentication API
+
 **Files:** `apps/server/src/modules/auth/{user.model.ts, session.model.ts, auth.service.ts, auth.controller.ts, auth.routes.ts, password.ts, cookies.ts}`, `middleware/{requireAuth,csrf,rateLimit}.ts`.
 **Design:**
+
 - `User`: `name`, `email` (unique index, normalised), `passwordHash`; `toJSON` never includes the hash.
 - `Session`: `tokenHash` (unique), `userId`, `expiresAt` (TTL index), `createdAt`, `lastSeenAt`. Token = 32 random bytes, base64url, only its SHA-256 hash stored.
 - Cookie `recall_session`: `HttpOnly`, `SameSite=Lax`, `Secure` in production, `Path=/`, max-age = session TTL (e.g. 7 days, configurable).
@@ -194,12 +202,14 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 - Login: identical `401 UNAUTHENTICATED` for unknown email and wrong password; verifies against a dummy hash for unknown emails to flatten timing.
 - Signup: `201` and logged in; duplicate email `409 CONFLICT` (trade-off recorded).
 - Login issues a fresh session (no fixation); logout deletes the session and clears the cookie.
-**Acceptance criteria:** the four endpoints in API_SPEC §2 behave as above; passwords hashed with argon2id; no response ever contains `passwordHash` or the raw token.
-**Tests (Supertest + in-memory Mongo):** signup success sets cookie with correct flags; duplicate email (case-insensitive) → 409; invalid body → 400; login success/wrong password/unknown email (same body); `/me` with valid, missing, tampered and expired cookie; logout invalidates the session server-side (old cookie rejected afterward); rate limit → 429; foreign `Origin` on POST → 403; password hash absent from every auth response; unit tests for token hashing and cookie options per environment.
+  **Acceptance criteria:** the four endpoints in API_SPEC §2 behave as above; passwords hashed with argon2id; no response ever contains `passwordHash` or the raw token.
+  **Tests (Supertest + in-memory Mongo):** signup success sets cookie with correct flags; duplicate email (case-insensitive) → 409; invalid body → 400; login success/wrong password/unknown email (same body); `/me` with valid, missing, tampered and expired cookie; logout invalidates the session server-side (old cookie rejected afterward); rate limit → 429; foreign `Origin` on POST → 403; password hash absent from every auth response; unit tests for token hashing and cookie options per environment.
 
 ### Task 1.5 — Web foundation and auth UI
+
 **Files:** `apps/web/` scaffold, `src/app/{App.tsx, router.tsx, providers.tsx, AppShell.tsx}`, `src/lib/api.ts`, `src/features/auth/{LoginPage,SignupPage,useAuth,ProtectedRoute,PublicOnlyRoute}.tsx`, `src/features/dashboard/DashboardPage.tsx`, `src/components/ui/*`, `src/styles/{index.css,tokens.css}`, `vite.config.ts`, `vercel.json`.
 **Acceptance criteria:**
+
 - `api.ts`: `fetch` with `credentials: "include"`, parses the envelope, throws a typed `ApiClientError(code, message, status)`; never surfaces raw server internals.
 - `useAuth` is a TanStack Query on `/api/auth/me`; login/signup/logout are mutations that update or clear that query.
 - Routes: `/login`, `/signup` (redirect to `/` if signed in), `/` dashboard (redirect to `/login?next=…` if not; `next` limited to same-site paths to avoid open redirects).
@@ -208,9 +218,10 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 - App shell: header with app name and account menu (logout), responsive from 360 px to desktop, visible focus styles, WCAG AA contrast.
 - Dashboard shows the user's name and an honest empty state explaining the library comes next. No "Add document" buttons until they work.
 - Vite dev proxy `/api` → server so dev cookies are same-origin, matching production.
-**Tests (Vitest + Testing Library):** login form validation messages; server error rendered in alert; `ProtectedRoute` redirects when `/me` is 401 and renders children when 200; `next` param rejects absolute/external URLs; api client maps envelope errors.
+  **Tests (Vitest + Testing Library):** login form validation messages; server error rendered in alert; `ProtectedRoute` redirects when `/me` is 401 and renders children when 200; `next` param rejects absolute/external URLs; api client maps envelope errors.
 
 ### Task 1.6 — Verification, docs and checkpoint
+
 - Run `pnpm lint`, `pnpm typecheck`, `pnpm test`; record exact commands and results.
 - Manual journey: sign up → land on dashboard → refresh → logout → protected URL redirects → log in → `next` returns to it. Record results.
 - Scan for secrets (`git grep` for keys/URIs; confirm `.env` untracked).
@@ -218,6 +229,7 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 - Git checkpoint: `chore: phase 1 foundation and authentication`.
 
 ### Phase 1 exit criteria (from ROADMAP Week 1, made testable)
+
 - [ ] User can sign up, log in, refresh, and log out in the browser.
 - [ ] Protected routes redirect when signed out; API returns `401` for unauthenticated calls.
 - [ ] Web and API run locally with documented commands.
@@ -226,6 +238,7 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 - [ ] Initial Git checkpoint exists; `PROGRESS.md` updated.
 
 ### `.env.example` (Phase 1 subset)
+
 ```bash
 NODE_ENV=development
 PORT=4000
@@ -245,17 +258,17 @@ LOG_LEVEL=info
 
 Phase 1 can't start until **D1 to D7** are settled. D8 to D12 can wait but are listed so they don't surprise you.
 
-| # | Decision | My recommendation | Needed by |
-|---|---|---|---|
-| D1 | Where the code lives and how I work on it | New **private GitHub repo**, I push branches and open PRs per task; you review/merge. (Alternative: connect your local `recall` folder and I edit it directly.) | Phase 1 start |
-| D2 | Repo layout and package manager | `apps/web` + `apps/server` (two entrypoints) + `packages/shared`, **pnpm** workspaces, Node 24 LTS | Phase 1 start |
-| D3 | Auth mechanism | **Opaque server-side sessions** in MongoDB, HTTP-only cookie, argon2id | Task 1.4 |
-| D4 | Production cookie topology | **Same-origin via Vercel `/api` rewrite** to the API, `SameSite=Lax` + Origin check for CSRF | Task 1.4 (affects cookie config) |
-| D5 | Visual direction | Send UI references/screenshots. Until then I build a neutral, accessible shell and keep tokens in one file | Task 1.5 |
-| D6 | Test stack | **Vitest** everywhere, Supertest, Testing Library, `mongodb-memory-server` | Task 1.1 |
-| D7 | Local infrastructure | **Docker Compose** for MongoDB (atlas-local image if it supports vector search, verified first) and Redis from Week 2. Requires Docker on your machine | Task 1.1 |
-| D8 | BM25 storage | Worker-maintained **postings collection** + per-user corpus stats | Week 3 |
-| D9 | Embedding and chat providers | Decide on cost, quality and dimensions; I'll compare current options when we get there | Week 3 |
-| D10 | Object storage | Local disk in dev; S3-compatible bucket (e.g. Cloudflare R2 or S3) in prod | Week 2 |
-| D11 | Scope cuts | Drop "saved findings"; defer password reset and email verification; add account deletion in Week 5–6; search history optional | Week 2 |
-| D12 | Signup duplicate-email behaviour | Return `409` (reveals account existence), recorded as a trade-off | Task 1.4 |
+| #   | Decision                                  | My recommendation                                                                                                                                               | Needed by                        |
+| --- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| D1  | Where the code lives and how I work on it | New **private GitHub repo**, I push branches and open PRs per task; you review/merge. (Alternative: connect your local `recall` folder and I edit it directly.) | Phase 1 start                    |
+| D2  | Repo layout and package manager           | `apps/web` + `apps/server` (two entrypoints) + `packages/shared`, **pnpm** workspaces, Node 24 LTS                                                              | Phase 1 start                    |
+| D3  | Auth mechanism                            | **Opaque server-side sessions** in MongoDB, HTTP-only cookie, argon2id                                                                                          | Task 1.4                         |
+| D4  | Production cookie topology                | **Same-origin via Vercel `/api` rewrite** to the API, `SameSite=Lax` + Origin check for CSRF                                                                    | Task 1.4 (affects cookie config) |
+| D5  | Visual direction                          | Send UI references/screenshots. Until then I build a neutral, accessible shell and keep tokens in one file                                                      | Task 1.5                         |
+| D6  | Test stack                                | **Vitest** everywhere, Supertest, Testing Library, `mongodb-memory-server`                                                                                      | Task 1.1                         |
+| D7  | Local infrastructure                      | **Docker Compose** for MongoDB (atlas-local image if it supports vector search, verified first) and Redis from Week 2. Requires Docker on your machine          | Task 1.1                         |
+| D8  | BM25 storage                              | Worker-maintained **postings collection** + per-user corpus stats                                                                                               | Week 3                           |
+| D9  | Embedding and chat providers              | Decide on cost, quality and dimensions; I'll compare current options when we get there                                                                          | Week 3                           |
+| D10 | Object storage                            | Local disk in dev; S3-compatible bucket (e.g. Cloudflare R2 or S3) in prod                                                                                      | Week 2                           |
+| D11 | Scope cuts                                | Drop "saved findings"; defer password reset and email verification; add account deletion in Week 5–6; search history optional                                   | Week 2                           |
+| D12 | Signup duplicate-email behaviour          | Return `409` (reveals account existence), recorded as a trade-off                                                                                               | Task 1.4                         |
