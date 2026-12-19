@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 (Week 1). Tasks 1.1–1.4 merged; Task 1.5 (web + auth UI) in PR #5
+- **Current phase:** Phase 1 complete (Tasks 1.1–1.5 merged; 1.6 verification in PR #6). Phase 2 plan awaiting approval
 - **Last updated:** 2026-12-19
-- **Local run status:** Web + API run locally; full browser journey verified (signup → dashboard → refresh → logout → protected redirect → login → return to page)
+- **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -14,7 +14,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [x] Repository initialised (github.com/anushkaaaasingh/recall, private)
 - [x] Architecture approved (D1–D7, see `docs/DECISIONS.md`)
 - [ ] Design system approved
-- [x] Authentication (API: Task 1.4; UI: Task 1.5, pending merge)
+- [x] Authentication (API: Task 1.4; UI: Task 1.5)
 - [ ] Document and collection CRUD
 - [ ] PDF/URL/note ingestion
 - [ ] Background worker
@@ -27,6 +27,51 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-19 — Task 1.6: Phase 1 verification and checkpoint
+
+**Goal:**
+
+- Prove Phase 1 works from a clean checkout of `main`, align docs with code, and plan Week 2.
+
+**Implemented:**
+
+- No application code changes.
+- `PHASE1_PLAN.md`: status set to implemented; exit criteria ticked with evidence; differences noted.
+- `ARCHITECTURE.md` §8: auth env vars now match the code (no JWT/session secret needed).
+- New `docs/PHASE2_PLAN.md` (Week 2 proposal, decisions D10, D11, D13–D15).
+
+**Files changed:**
+
+- `docs/PHASE1_PLAN.md`, `docs/PHASE2_PLAN.md` (new), `docs/ARCHITECTURE.md`, `docs/PROGRESS.md`, `README.md`
+
+**Commands run (fresh clone of `main` at d9a0e26 in /tmp/verify):**
+
+```bash
+pnpm install --frozen-lockfile   # ok
+pnpm format:check                # All matched files use Prettier code style!
+pnpm lint                        # 0 problems
+pnpm typecheck                   # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                                 # shared 27, web 29, server 59: 115/115 passed
+pnpm build                       # server ESM build + web build OK
+git ls-files / git grep secret scan
+                                 # only .env.example tracked; one hit is a fake URI inside a test asserting it is NOT leaked
+pnpm dev:server + pnpm dev:web + headless Chrome journey script
+                                 # all 12 checks passed (same list as Task 1.5)
+```
+
+**Tests / checks:**
+
+- All of the above passed. Observed along the way: when MongoDB was down, the API refused to start and the web app showed "We couldn't check your session" with a retry, not a broken login form. That's the intended behaviour.
+
+**Known issues:**
+
+- Carried forward: no visual references yet (D5); `vercel.json` deferred to Week 6; no automated browser tests in CI; rate limiter is in-memory until Redis (Week 2).
+
+**Next exact task:**
+
+- After `PHASE2_PLAN.md` is approved: Task 2.1, shared document/collection schemas and Mongoose models (with `activeVersion`, no `extractedText`), with schema edge-case and index tests.
 
 ### 2026-12-19 — Task 1.5: web foundation and auth UI
 
