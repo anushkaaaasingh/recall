@@ -47,6 +47,10 @@ export const envSchema = z
       ),
     LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     TRUST_PROXY: trustProxySchema.default(false),
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    COOKIE_SECURE: z.stringbool().default(true),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
+    AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.CLIENT_ORIGIN.some((o) => !o.startsWith("https://"))) {
@@ -54,6 +58,13 @@ export const envSchema = z
         code: "custom",
         path: ["CLIENT_ORIGIN"],
         message: "Origins must use https in production.",
+      });
+    }
+    if (env.NODE_ENV === "production" && !env.COOKIE_SECURE) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["COOKIE_SECURE"],
+        message: "Must be true in production.",
       });
     }
   });

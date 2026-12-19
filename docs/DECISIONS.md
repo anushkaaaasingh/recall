@@ -31,3 +31,16 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Error mapping not covered by API_SPEC:** oversized bodies return `413` with `VALIDATION_ERROR`, malformed JSON `400 VALIDATION_ERROR`, and `/api/ready` failures `503 INTERNAL_ERROR`. The spec has no dedicated codes for these; adding them would change the shared contract for little benefit.
 - **Production build:** `tsup` bundles `src/api.ts` and the shared package (which ships TypeScript source) into `dist/api.js`. Other dependencies stay external.
 - **Lint:** in test files, `no-unsafe-member-access` and `no-unsafe-assignment` are off, because Supertest bodies are `any` and asserting on them is the point of the test. They stay on everywhere else.
+
+## 2026-12-19 — Task 1.4 authentication
+
+- **Sessions:** 32 random bytes, base64url, in the `recall_session` cookie. Only the SHA-256 of the token is stored. Lifetime is fixed (`SESSION_TTL_DAYS`, default 7) with no sliding renewal. A MongoDB TTL index deletes expired rows, and lookups also check `expiresAt` because the TTL monitor runs only about once a minute.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` from `COOKIE_SECURE`, which env validation requires to be true in production.
+- **Passwords:** argon2id at the OWASP baseline (m=19 MiB, t=2, p=1). Hashes are upgraded on login when the parameters change. Unknown emails are verified against a dummy hash so timing doesn't reveal which accounts exist.
+- **Login responses:** unknown email and wrong password return the identical `401 UNAUTHENTICATED` "Incorrect email or password." Signup with a taken email returns `409 CONFLICT` (trade-off D12), enforced by the unique index so concurrent signups can't both succeed.
+- **Session rotation:** signup and login delete any session the browser already had before issuing a new one (no fixation). Logout is idempotent and always clears the cookie.
+- **CSRF:** all non-GET/HEAD/OPTIONS requests under `/api` must carry an `Origin` (or, failing that, a `Referer`) from `CLIENT_ORIGIN`. Requests with neither are rejected. This means non-browser clients must send `Origin` too.
+- **Rate limits:** `express-rate-limit`, per IP, shared across `/auth/signup` and `/auth/login` (`AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_WINDOW_MINUTES`, default 10 per 15 min). The in-memory store is correct only for a single process and moves to Redis in Week 2. There is no per-account lockout yet (noted as a follow-up).
+- **`sanitizeFilter`:** our own operators use `mongoose.trusted()`, e.g. the session expiry check.
+- **Lint:** `@typescript-eslint/no-unsafe-class-instance-assignment` is off, because it reports Mongoose's object-literal schema API and plain `Date`s as false positives.
+- **Response shapes:** signup → `201 { user }`, login → `200 { user }`, me → `200 { user }`, logout → `200 null`. `user` is always `PublicUser` from `@recall/shared`.

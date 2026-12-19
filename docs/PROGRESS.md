@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 (Week 1). Tasks 1.1 and 1.2 merged; Task 1.3 in PR #3
+- **Current phase:** Phase 1 (Week 1). Tasks 1.1–1.3 merged; Task 1.4 (auth API) in PR #4
 - **Last updated:** 2026-12-19
-- **Local run status:** API starts locally (`pnpm dev:server`); `/api/health` and `/api/ready` verified against Docker MongoDB
+- **Local run status:** API runs locally; signup → me → logout → login verified with curl against Docker MongoDB
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -14,7 +14,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [x] Repository initialised (github.com/anushkaaaasingh/recall, private)
 - [x] Architecture approved (D1–D7, see `docs/DECISIONS.md`)
 - [ ] Design system approved
-- [ ] Authentication
+- [ ] Authentication (API done in Task 1.4; UI in Task 1.5)
 - [ ] Document and collection CRUD
 - [ ] PDF/URL/note ingestion
 - [ ] Background worker
@@ -27,6 +27,60 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-19 — Task 1.4: authentication API
+
+**Goal:**
+
+- Signup, login, logout and current-user endpoints with secure sessions, CSRF protection and rate limits.
+
+**Implemented:**
+
+- `User` model (unique normalised email, `passwordHash` excluded by default) and `toPublicUser` allow-list.
+- `Session` model (`tokenHash` unique, `userId` index, TTL index on `expiresAt`).
+- argon2id hashing with rehash-on-login and dummy verification for unknown emails.
+- Session service: random 32-byte token, SHA-256 at rest, expiry check on lookup, safe handling of malformed or non-string cookies.
+- `POST /api/auth/signup` (201), `POST /api/auth/login`, `POST /api/auth/logout` (idempotent), `GET /api/auth/me`.
+- `requireAuth` middleware (`req.auth`), `originCheck` CSRF middleware on all `/api` mutations, per-IP auth rate limiter (429 `RATE_LIMITED`).
+- Env: `SESSION_TTL_DAYS`, `COOKIE_SECURE` (must be true in production), `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MINUTES`.
+- API startup waits for User/Session indexes before listening.
+
+**Files changed:**
+
+- `apps/server/src/modules/auth/{auth.routes,cookies,password,session.model,session.service,user.model}.ts`
+- `apps/server/src/middleware/{originCheck,rateLimit,requireAuth}.ts`, `src/types/express.d.ts`
+- `apps/server/src/{app.ts, api.ts, config/env.ts}`, `apps/server/package.json` (argon2 0.45.3, express-rate-limit 8.7.6)
+- `apps/server/test/{auth.test.ts, env.test.ts, helpers/app.ts}`
+- Root: `eslint.config.js`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 27, web 1, server 59: all passed
+pnpm build          # success
+# Manual against Docker MongoDB (built API on :4100):
+#   signup 201 -> me 200 -> logout 200 -> me 401 -> login (upper-case email) 200
+#   POST with Origin https://evil.test -> 403 FORBIDDEN
+#   stored hash: $argon2id$v=19$m=19456,t=2,p=1$…; session indexes: tokenHash, userId, expiresAt
+#   API log contains no "password"/"argon" strings
+```
+
+**Tests / checks:**
+
+- 28 new auth tests: signup (public fields only, argon2id at rest, cookie flags incl. Secure toggle, token hashed at rest, case-insensitive duplicate 409, validation 400, extra fields rejected); login (normalised email, identical 401s, no cookie on failure, session rotation); me (valid, missing, malformed, unknown, injected-object cookie, expired, orphaned session); logout (session deleted, cookie cleared, old cookie rejected, idempotent); CSRF (foreign Origin, foreign Referer, neither, same-origin Referer, safe methods); rate limit 429 with Retry-After; index checks. Plus env tests for the new variables.
+
+**Known issues:**
+
+- Rate limiting is per IP and in-memory (single process). Redis store comes in Week 2; per-account lockout is a possible follow-up.
+- No password reset or email verification (deferred, D11).
+
+**Next exact task:**
+
+- Task 1.5, web foundation and auth UI: Vite/React/Tailwind/Router/TanStack Query scaffold, API client, login/signup pages, protected routes, app shell, honest empty dashboard, Vite `/api` proxy and `vercel.json` rewrite. Needs UI references for visual direction (D5); a neutral shell is built if none are supplied.
 
 ### 2026-12-19 — Task 1.3: server foundation
 
