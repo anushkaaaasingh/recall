@@ -86,6 +86,8 @@ recall/
   README.md
 ```
 
+> **Implemented deviation (2026-12-19, D2):** `apps/api` and `apps/worker` are combined into a single `apps/server` package with two entrypoints (`src/api.ts`, `src/worker.ts`). See `docs/DECISIONS.md`.
+
 This is a proposed layout, not a requirement to create every directory immediately. Keep workspace tooling simple. If a monorepo adds friction, begin with `client/`, `server/`, and `worker/` and document the choice.
 
 ## 3. Backend module boundaries

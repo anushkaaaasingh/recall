@@ -8,7 +8,7 @@ Database: MongoDB with Mongoose. All user-owned records must include `userId` an
 type User = {
   _id: ObjectId;
   name: string;
-  email: string;          // normalised, unique
+  email: string; // normalised, unique
   passwordHash: string;
   createdAt: Date;
   updatedAt: Date;
@@ -16,6 +16,7 @@ type User = {
 ```
 
 Indexes:
+
 - Unique index on normalised `email`.
 
 Never return `passwordHash` from API responses.
@@ -36,10 +37,10 @@ type Document = {
   sizeBytes?: number;
   tags: string[];
   collectionIds: ObjectId[];
-  extractedText?: string;       // consider separate storage for large content
+  extractedText?: string; // consider separate storage for large content
   pageCount?: number;
   processingStage?: string;
-  processingError?: string;     // safe, user-readable error
+  processingError?: string; // safe, user-readable error
   createdAt: Date;
   updatedAt: Date;
   processedAt?: Date;
@@ -47,6 +48,7 @@ type Document = {
 ```
 
 Indexes:
+
 - `{ userId: 1, createdAt: -1 }`
 - `{ userId: 1, type: 1, status: 1 }`
 - `{ userId: 1, title: "text" }` only if useful for document-level search.
@@ -75,6 +77,7 @@ type Chunk = {
 ```
 
 Indexes:
+
 - `{ userId: 1, documentId: 1, chunkIndex: 1 }` unique.
 - `{ userId: 1, documentId: 1 }`.
 - Configure Atlas Vector Search index for the embedding field and matching dimensions, similarity metric, and filter fields supported by the deployment.
@@ -96,6 +99,7 @@ type Collection = {
 ```
 
 Indexes:
+
 - `{ userId: 1, name: 1 }` (unique if duplicate names are disallowed).
 
 A collection is owned by one user. A document can belong to multiple collections if the product design retains `collectionIds` on Document. Alternatively use a join-like membership collection if membership grows complex; choose one approach and keep it consistent.
@@ -132,6 +136,7 @@ type Message = {
 ```
 
 Indexes:
+
 - `{ userId: 1, updatedAt: -1 }` on Conversation.
 - `{ userId: 1, conversationId: 1, createdAt: 1 }` on Message.
 
@@ -165,6 +170,7 @@ Never fetch by document ID first and check ownership later if that can expose ex
 ## 8. Deletion and consistency
 
 When deleting a document:
+
 1. Verify ownership.
 2. Delete or invalidate chunks and embeddings.
 3. Remove document ID from collection memberships.

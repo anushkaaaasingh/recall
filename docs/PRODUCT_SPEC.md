@@ -13,6 +13,7 @@ Recall provides one place to save, organise, retrieve, and ask questions about t
 ## 2. Target users
 
 Initial users:
+
 - University students and researchers managing course material, papers, and notes.
 - Engineers saving documentation, tutorials, and technical references.
 - Curious readers collecting long-form articles and newsletters.
@@ -22,12 +23,15 @@ The MVP is for an individual user and their private library. Collaboration is ou
 ## 3. Core user journeys
 
 ### A. Create an account
+
 1. User signs up or logs in.
 2. User reaches a private dashboard.
 3. User can only access their own documents, collections, conversations, and search history.
 
 ### B. Add knowledge
+
 A user can:
+
 - Upload a PDF.
 - Save a public URL.
 - Create a plain-text note.
@@ -35,7 +39,9 @@ A user can:
 After submission, the item appears immediately with a processing state. Processing occurs asynchronously. The user can see queued, processing, ready, or failed status and a useful error message when processing fails.
 
 ### C. Organise the library
+
 Users can:
+
 - View and search their documents.
 - Filter by type, status, tag, or collection.
 - Sort by created date, updated date, or title.
@@ -43,7 +49,9 @@ Users can:
 - Delete documents and associated derived data safely.
 
 ### D. Search
+
 Users can search their own library using:
+
 - Keyword search.
 - Semantic search.
 - Hybrid search combining both.
@@ -51,6 +59,7 @@ Users can search their own library using:
 Results show title, type, snippet, relevant metadata, and a link to open the source. Filters should narrow results without leaking another user's content.
 
 ### E. Ask Recall
+
 1. User asks a question.
 2. Recall retrieves relevant chunks from that user's library.
 3. The system builds a bounded context and asks the language model to answer using that context.
@@ -59,11 +68,13 @@ Results show title, type, snippet, relevant metadata, and a link to open the sou
 6. If evidence is insufficient, Recall says so rather than inventing an answer.
 
 ### F. Revisit knowledge
+
 Users can revisit recent documents, saved findings, and conversation history. A simple overview shows useful library activity.
 
 ## 4. MVP feature requirements
 
 ### Authentication
+
 - Sign up, log in, log out, and fetch current user.
 - Passwords hashed using a modern password-hashing library.
 - Secure, HTTP-only cookies; configure `Secure` and `SameSite` appropriately by environment.
@@ -72,6 +83,7 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Do not expose password hashes in API responses.
 
 ### Dashboard
+
 - Recent documents.
 - Document counts and processing states.
 - Collections.
@@ -80,6 +92,7 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Useful empty state for a new account.
 
 ### Knowledge library
+
 - PDF upload, URL save, and note creation.
 - Document metadata, tags, and collections.
 - Pagination, filtering, and sorting.
@@ -87,6 +100,7 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Document detail/viewer page.
 
 ### Document detail
+
 - Metadata and extracted text.
 - PDF page references when available.
 - Summary generated from the document (clearly labelled as AI-generated).
@@ -94,6 +108,7 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Related-document suggestions may be deferred if time is tight.
 
 ### Search
+
 - Keyword retrieval using BM25.
 - Semantic retrieval using embeddings and vector similarity.
 - Hybrid ranking using Reciprocal Rank Fusion.
@@ -102,6 +117,7 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Search history is optional if implementation time is constrained.
 
 ### AI assistant
+
 - RAG over the user's own library.
 - Conversation history.
 - Source citations with document identity and chunk/page information.
@@ -110,12 +126,14 @@ Users can revisit recent documents, saved findings, and conversation history. A 
 - Clear separation between source content and system instructions.
 
 ### Analytics
+
 Keep this modest:
+
 - Total documents.
 - Documents by type/status.
 - Collections count.
 - Recent activity.
-Do not add analytics that do not help users understand or use their library.
+  Do not add analytics that do not help users understand or use their library.
 
 ## 5. Non-functional requirements
 
