@@ -5,13 +5,15 @@ import helmet from "helmet";
 import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { originCheck } from "./middleware/originCheck";
 import { requestLogger } from "./middleware/requestLogger";
+import { authRouter, type AuthEnv } from "./modules/auth/auth.routes";
 import { healthRouter, type ReadinessCheck } from "./modules/health/health.routes";
 
 export const JSON_BODY_LIMIT = "100kb";
 
 export type AppDeps = {
-  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY">;
+  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> & AuthEnv;
   logger: Logger;
   checkReadiness: ReadinessCheck;
 };
@@ -37,7 +39,9 @@ export function createApp({ env, logger, checkReadiness }: AppDeps): Express {
   app.use(cookieParser());
 
   const api = express.Router();
+  api.use(originCheck(env.CLIENT_ORIGIN));
   api.use(healthRouter(checkReadiness));
+  api.use("/auth", authRouter(env));
   app.use("/api", api);
 
   app.use(notFoundHandler);

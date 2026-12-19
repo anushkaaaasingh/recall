@@ -25,6 +25,10 @@ describe("loadEnv", () => {
       MONGODB_URI: base.MONGODB_URI,
       LOG_LEVEL: "info",
       TRUST_PROXY: false,
+      SESSION_TTL_DAYS: 7,
+      COOKIE_SECURE: true,
+      AUTH_RATE_LIMIT_MAX: 10,
+      AUTH_RATE_LIMIT_WINDOW_MINUTES: 15,
     });
   });
 
@@ -52,6 +56,16 @@ describe("loadEnv", () => {
       expect(problemsFor({ ...base, CLIENT_ORIGIN: origin })[0]).toMatch(/^CLIENT_ORIGIN/);
     },
   );
+
+  it("requires secure cookies in production", () => {
+    const problems = problemsFor({
+      ...base,
+      NODE_ENV: "production",
+      CLIENT_ORIGIN: "https://recall.app",
+      COOKIE_SECURE: "false",
+    });
+    expect(problems).toEqual(["COOKIE_SECURE: Must be true in production."]);
+  });
 
   it("requires https origins in production", () => {
     expect(problemsFor({ ...base, NODE_ENV: "production" })[0]).toMatch(/https in production/);

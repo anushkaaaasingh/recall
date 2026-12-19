@@ -58,6 +58,8 @@ curl localhost:4000/api/ready    # 200 when MongoDB is reachable, otherwise 503
 
 Production build: `pnpm build`, then `pnpm --filter @recall/server start` with the environment set. The API refuses to start if any variable is missing or invalid and names which one.
 
+Auth endpoints (`/api/auth/signup`, `/login`, `/logout`, `/me`) use an HTTP-only session cookie. State-changing requests must send an `Origin` header matching `CLIENT_ORIGIN`, so when testing with curl add `-H "Origin: http://localhost:5173"`.
+
 The web app is added in Task 1.5.
 
 ### Checks

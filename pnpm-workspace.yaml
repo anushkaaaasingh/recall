@@ -2,7 +2,13 @@ packages:
   - apps/*
   - packages/*
 
-# Packages allowed to run install scripts. mongodb-memory-server is excluded on
-# purpose: it downloads its MongoDB binary lazily on first use instead.
+# Packages allowed to run install scripts.
 onlyBuiltDependencies:
   - esbuild
+
+# Install scripts deliberately skipped:
+# - argon2 ships prebuilt binaries for common platforms and loads them at runtime.
+# - mongodb-memory-server downloads its mongod binary lazily on first use instead.
+ignoredBuiltDependencies:
+  - argon2
+  - mongodb-memory-server
