@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Deliberately neutral until UI references are supplied (decision D5):
+ * change values here rather than hard-coding colours in components.
+ * Text/background pairs meet WCAG AA contrast.
+ */
+@theme {
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-border: #d9dde3;
+  --color-ink: #16181d;
+  --color-ink-muted: #4b5260;
+  --color-accent: #2f4fd1;
+  --color-accent-hover: #253fa8;
+  --color-accent-ink: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-focus: #2f4fd1;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+}
