@@ -1,6 +1,6 @@
 # Recall — Architecture Review and Phase 1 Plan
 
-**Status:** Proposal, awaiting approval. Nothing here is implemented.
+**Status:** Approved (D1–D7) and implemented. Phase 1 complete as of 2026-12-19.
 **Date:** 2026-12-19
 **Inputs read:** `CLAUDE.md`, `README.md`, `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API_SPEC.md`, `docs/AI_SEARCH.md`, `docs/ROADMAP.md`, `docs/PROGRESS.md`.
 
@@ -230,12 +230,16 @@ Each task is one reviewable commit (or PR). Each lists files, acceptance criteri
 
 ### Phase 1 exit criteria (from ROADMAP Week 1, made testable)
 
-- [ ] User can sign up, log in, refresh, and log out in the browser.
-- [ ] Protected routes redirect when signed out; API returns `401` for unauthenticated calls.
-- [ ] Web and API run locally with documented commands.
-- [ ] Lint, typecheck and all tests pass locally and in CI.
-- [ ] No secrets committed; `.env.example` complete.
-- [ ] Initial Git checkpoint exists; `PROGRESS.md` updated.
+Verified 2026-12-19 on `main` at `d9a0e26` from a fresh clone (see PROGRESS.md, Task 1.6).
+
+- [x] User can sign up, log in, refresh, and log out in the browser.
+- [x] Protected routes redirect when signed out; API returns `401` for unauthenticated calls.
+- [x] Web and API run locally with documented commands.
+- [x] Lint, typecheck and all tests pass locally and in CI.
+- [x] No secrets committed; `.env.example` complete.
+- [x] Initial Git checkpoint exists; `PROGRESS.md` updated.
+
+**Differences from this plan:** `vercel.json` is deferred to deployment (Week 6), and browser end-to-end tests are manual for now. Both are recorded in `DECISIONS.md`.
 
 ### `.env.example` (Phase 1 subset)
 

@@ -24,6 +24,7 @@ A user should be able to save a source, let Recall process it, find it later usi
 - [AI and search](docs/AI_SEARCH.md)
 - [Six-week roadmap](docs/ROADMAP.md)
 - [Phase 1 plan and review](docs/PHASE1_PLAN.md)
+- [Phase 2 plan (proposal)](docs/PHASE2_PLAN.md)
 - [Decision log](docs/DECISIONS.md)
 - [Progress log](docs/PROGRESS.md)
 - [Claude instructions](CLAUDE.md)
