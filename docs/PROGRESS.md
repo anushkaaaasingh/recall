@@ -4,14 +4,14 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 (Week 1). Task 1.1 complete locally; awaiting GitHub access to push
+- **Current phase:** Phase 1 (Week 1). Task 1.1 in PR #1 (CI green); Task 1.2 in PR #2
 - **Last updated:** 2026-12-19
 - **Local run status:** Tooling verified (format, lint, typecheck, test pass); no runnable app yet
 - **Deployment status:** Not deployed
 
 ## Completed
 
-- [x] Repository initialised (local Git; not yet pushed)
+- [x] Repository initialised (github.com/anushkaaaasingh/recall, private)
 - [x] Architecture approved (D1–D7, see `docs/DECISIONS.md`)
 - [ ] Design system approved
 - [ ] Authentication
@@ -27,6 +27,48 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-19 — Task 1.2: shared auth schemas and API types
+
+**Goal:**
+
+- Shared, tested validation for auth and the API envelope, used by both server and web.
+
+**Implemented:**
+
+- `signupSchema` (name trimmed 1–100; email trimmed, lower-cased, max 254; password 12–128, never trimmed; unknown keys rejected).
+- `loginSchema` (no min-length policy check so policy changes don't lock users out; max 128 bounds hashing cost).
+- `publicUserSchema` (strict: `id`, `name`, `email`, `createdAt`; any extra field such as `passwordHash` fails).
+- `objectIdSchema`, `emailSchema`; `ApiSuccess`/`ApiFailure`/`ApiResponse` types and `apiFailureSchema`; `toFieldErrors` helper.
+- Dependency: `zod@4.6.7` in `packages/shared`.
+
+**Files changed:**
+
+- `packages/shared/src/{index.ts, validation.ts, validation.test.ts}`
+- `packages/shared/src/schemas/{auth.ts, auth.test.ts, common.ts, common.test.ts}`
+- `packages/shared/src/types/{api.ts, api.test.ts}`
+- `packages/shared/package.json`, `pnpm-lock.yaml`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # All matched files use Prettier code style!
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm test           # shared 27 passed (5 files), web 1 passed, server 1 passed
+```
+
+**Tests / checks:**
+
+- 29 tests in total, all passing. PR #1 CI: `check` succeeded.
+
+**Known issues:**
+
+- PR #2 is stacked on PR #1; retarget to `main` after #1 merges.
+
+**Next exact task:**
+
+- Task 1.3, server foundation: Zod env config, `createApp()`, helmet/CORS/cookie-parser/body limits, request IDs and pino logging with redaction, error envelope and 404 handler, `/api/health` and `/api/ready`. Acceptance and tests as in `docs/PHASE1_PLAN.md` §4.
 
 ### 2026-12-19 — Task 1.1: repository bootstrap and tooling
 
@@ -74,8 +116,7 @@ docker compose up -d  # mongodb healthy
 
 **Next exact task:**
 
-- Push Task 1.1 as the first PR once GitHub is connected.
-- Then Task 1.2, shared package schemas: `signupSchema`, `loginSchema`, `publicUserSchema`, API envelope types, with tests for valid input, bad email, password length bounds, and email normalisation.
+- Task 1.2, shared package schemas: `signupSchema`, `loginSchema`, `publicUserSchema`, API envelope types, with tests for valid input, bad email, password length bounds, and email normalisation.
 
 ### 2026-12-19 — Specification review and Phase 1 plan
 
