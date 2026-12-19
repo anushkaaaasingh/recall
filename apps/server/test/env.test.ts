@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { EnvValidationError, loadEnv } from "../src/config/env";
+
+const base = {
+  CLIENT_ORIGIN: "http://localhost:5173",
+  MONGODB_URI: "mongodb://localhost:27017/recall",
+};
+
+function problemsFor(source: NodeJS.ProcessEnv): string[] {
+  try {
+    loadEnv(source);
+  } catch (err) {
+    if (err instanceof EnvValidationError) return err.problems;
+    throw err;
+  }
+  throw new Error("Expected loadEnv to throw");
+}
+
+describe("loadEnv", () => {
+  it("applies defaults to a minimal valid environment", () => {
+    expect(loadEnv(base)).toEqual({
+      NODE_ENV: "development",
+      PORT: 4000,
+      CLIENT_ORIGIN: ["http://localhost:5173"],
+      MONGODB_URI: base.MONGODB_URI,
+      LOG_LEVEL: "info",
+      TRUST_PROXY: false,
+    });
+  });
+
+  it("names every missing required variable", () => {
+    const problems = problemsFor({});
+    expect(problems.some((p) => p.startsWith("CLIENT_ORIGIN"))).toBe(true);
+    expect(problems.some((p) => p.startsWith("MONGODB_URI"))).toBe(true);
+  });
+
+  it("never includes the offending value in error messages", () => {
+    const secret = "postgres://admin:hunter2@db.internal/prod";
+    const problems = problemsFor({ ...base, MONGODB_URI: secret });
+    expect(problems.join("\n")).not.toContain("hunter2");
+    expect(problems[0]).toMatch(/^MONGODB_URI:/);
+  });
+
+  it("parses a comma-separated origin list", () => {
+    const env = loadEnv({ ...base, CLIENT_ORIGIN: "http://localhost:5173, https://recall.app" });
+    expect(env.CLIENT_ORIGIN).toEqual(["http://localhost:5173", "https://recall.app"]);
+  });
+
+  it.each(["https://recall.app/", "https://recall.app/path", "ftp://recall.app", "recall.app"])(
+    "rejects malformed origin %j",
+    (origin) => {
+      expect(problemsFor({ ...base, CLIENT_ORIGIN: origin })[0]).toMatch(/^CLIENT_ORIGIN/);
+    },
+  );
+
+  it("requires https origins in production", () => {
+    expect(problemsFor({ ...base, NODE_ENV: "production" })[0]).toMatch(/https in production/);
+    const env = loadEnv({ ...base, NODE_ENV: "production", CLIENT_ORIGIN: "https://recall.app" });
+    expect(env.NODE_ENV).toBe("production");
+  });
+
+  it.each([
+    ["false", false],
+    ["true", true],
+    ["1", 1],
+  ] as const)("parses TRUST_PROXY=%s", (value, expected) => {
+    expect(loadEnv({ ...base, TRUST_PROXY: value }).TRUST_PROXY).toBe(expected);
+  });
+
+  it("rejects invalid PORT, LOG_LEVEL and TRUST_PROXY", () => {
+    const problems = problemsFor({ ...base, PORT: "99999", LOG_LEVEL: "loud", TRUST_PROXY: "yes" });
+    expect(problems.map((p) => p.split(":")[0]).sort()).toEqual([
+      "LOG_LEVEL",
+      "PORT",
+      "TRUST_PROXY",
+    ]);
+  });
+});

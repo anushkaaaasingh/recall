@@ -48,7 +48,17 @@ cp .env.example .env          # fill in values; never commit .env
 docker compose up -d          # MongoDB (Atlas Local) on 127.0.0.1:27017
 ```
 
-The API and web app are added in Tasks 1.3 and 1.5; `dev` scripts will be documented here then.
+### Run the API
+
+```bash
+pnpm dev:server     # http://localhost:4000, reloads on change, pretty logs
+curl localhost:4000/api/health   # {"success":true,"data":{"status":"ok"}}
+curl localhost:4000/api/ready    # 200 when MongoDB is reachable, otherwise 503
+```
+
+Production build: `pnpm build`, then `pnpm --filter @recall/server start` with the environment set. The API refuses to start if any variable is missing or invalid and names which one.
+
+The web app is added in Task 1.5.
 
 ### Checks
 
@@ -59,7 +69,13 @@ pnpm typecheck      # tsc --noEmit in every workspace package
 pnpm test           # Vitest in every workspace package
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same four commands on every push to `main` and every pull request.
+API integration tests start a throwaway MongoDB with `mongodb-memory-server`, which downloads a `mongod` binary on first run. If your network blocks that download, point it at a local binary:
+
+```bash
+MONGOMS_SYSTEM_BINARY=/path/to/mongod pnpm test
+```
+
+CI (`.github/workflows/ci.yml`) runs the same four commands plus `pnpm build` on every push to `main` and every pull request.
 
 ## Repository layout
 
