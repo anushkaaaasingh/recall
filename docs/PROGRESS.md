@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 (Week 1). Tasks 1.1–1.3 merged; Task 1.4 (auth API) in PR #4
+- **Current phase:** Phase 1 (Week 1). Tasks 1.1–1.4 merged; Task 1.5 (web + auth UI) in PR #5
 - **Last updated:** 2026-12-19
-- **Local run status:** API runs locally; signup → me → logout → login verified with curl against Docker MongoDB
+- **Local run status:** Web + API run locally; full browser journey verified (signup → dashboard → refresh → logout → protected redirect → login → return to page)
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -14,7 +14,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [x] Repository initialised (github.com/anushkaaaasingh/recall, private)
 - [x] Architecture approved (D1–D7, see `docs/DECISIONS.md`)
 - [ ] Design system approved
-- [ ] Authentication (API done in Task 1.4; UI in Task 1.5)
+- [x] Authentication (API: Task 1.4; UI: Task 1.5, pending merge)
 - [ ] Document and collection CRUD
 - [ ] PDF/URL/note ingestion
 - [ ] Background worker
@@ -27,6 +27,67 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-19 — Task 1.5: web foundation and auth UI
+
+**Goal:**
+
+- A React app where a user can sign up, sign in, stay signed in across refreshes, see a protected dashboard, and sign out.
+
+**Implemented:**
+
+- Vite 8 + React 19 + Tailwind 4 + React Router 8 + TanStack Query 5 scaffold, with design tokens in one `@theme` block.
+- `apiRequest` client: same-origin, Zod-validated success data, typed `ApiClientError` (envelope codes plus `NETWORK_ERROR`), never shows non-envelope bodies.
+- Auth hooks: `useCurrentUser` (401 → null), `useLogin`, `useSignup`, `useLogout` (clears the cache).
+- Pages: Sign in, Create account, Dashboard (honest empty state, no controls for unbuilt features), Not found.
+- Guards: `RequireAuth` (loading state, retry on failure, redirect with safe `next`), `RedirectIfAuthenticated`.
+- App shell: skip link, header with email and Sign out, responsive layout.
+- Accessible forms: labels, hints, `aria-invalid`/`aria-describedby`, alert region, focus on the first invalid field, busy buttons.
+- Vite dev proxy `/api` → API with Origin preserved; root `pnpm dev:web`.
+
+**Files changed:**
+
+- `apps/web/{index.html, package.json, tsconfig.json, vite.config.ts, vitest.config.ts}`
+- `apps/web/src/main.tsx`, `src/app/{AppShell,NotFoundPage,routes}.tsx`, `src/app/queryClient.ts`
+- `apps/web/src/features/auth/{authApi.ts, useFormErrors.ts, AuthLayout.tsx, LoginPage.tsx, SignupPage.tsx, RouteGuards.tsx, auth.test.tsx}`
+- `apps/web/src/features/dashboard/DashboardPage.tsx`
+- `apps/web/src/components/ui/{Alert,Button,FullPageStatus,TextField}.tsx`
+- `apps/web/src/lib/{api.ts, api.test.ts, safeRedirect.ts, safeRedirect.test.ts}`, `src/test/{setup.ts, renderApp.tsx}`, `src/styles/index.css`
+- Removed `apps/web/src/workspace.test.ts`. Root: `package.json`, `pnpm-lock.yaml`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 27, server 59, web 29: all passed
+pnpm build          # server + web build OK (web JS 447 kB, 137 kB gzip)
+# Manual browser run (headless Chrome via Playwright script, dev servers + Docker MongoDB):
+#  1 / signed out -> /login               7 /?view=recent signed out -> /login?next=%2F%3Fview%3Drecent
+#  2 empty signup focuses Name            8 wrong password -> alert "Incorrect email or password."
+#  3 signup -> dashboard                  9 login -> back to /?view=recent
+#  4 cookie HttpOnly, SameSite=Lax; JS cannot read it
+#  5 refresh keeps session               10 /login while signed in -> /
+#  6 sign out -> /login                  11 first Tab stop is "Skip to content"
+# 12 375 px wide: no horizontal overflow
+```
+
+**Tests / checks:**
+
+- 29 web tests: API client (success, envelope errors, non-envelope bodies hidden, bad shapes rejected, network errors); safe redirects (10 hostile inputs); protected routes (redirect with next, dashboard, retry on failure, signed-in redirect); sign-in (client validation + focus + aria, server error alert, normalised payload, return to next, external next ignored); sign-up (hint, 409 message, short password blocked); sign-out.
+- Screenshots: `recall/screenshots/` in the project files (login, signup errors, dashboard, mobile login).
+
+**Known issues:**
+
+- No visual design references yet (D5); the UI uses neutral tokens.
+- `vercel.json` rewrite is deferred to deployment (needs the real API host).
+- No automated browser end-to-end tests in CI yet.
+
+**Next exact task:**
+
+- Task 1.6, Phase 1 verification and checkpoint: run every check on `main` after merge, repeat the manual journey, scan for secrets, confirm docs match the code, tick the Phase 1 exit criteria in `PHASE1_PLAN.md`, then propose the Week 2 plan (documents, collections, storage, BullMQ worker skeleton) for approval.
 
 ### 2026-12-19 — Task 1.4: authentication API
 

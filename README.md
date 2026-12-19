@@ -30,7 +30,7 @@ A user should be able to save a source, let Recall process it, find it later usi
 
 ## Project status
 
-Phase 1 in progress: repository tooling only. No user-facing features exist yet. Do not treat planned features as implemented until they exist and have been tested.
+Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work locally. Library, search and AI features are not built yet. Do not treat planned features as implemented until they exist and have been tested.
 
 ## Local setup
 
@@ -60,7 +60,14 @@ Production build: `pnpm build`, then `pnpm --filter @recall/server start` with t
 
 Auth endpoints (`/api/auth/signup`, `/login`, `/logout`, `/me`) use an HTTP-only session cookie. State-changing requests must send an `Origin` header matching `CLIENT_ORIGIN`, so when testing with curl add `-H "Origin: http://localhost:5173"`.
 
-The web app is added in Task 1.5.
+### Run the web app
+
+```bash
+pnpm dev:server     # terminal 1: API on :4000
+pnpm dev:web        # terminal 2: http://localhost:5173
+```
+
+Vite proxies `/api` to the API (set `API_PROXY_TARGET` to change it), so the browser sees a single origin and the session cookie is first-party, the same as in production.
 
 ### Checks
 
@@ -82,8 +89,8 @@ CI (`.github/workflows/ci.yml`) runs the same four commands plus `pnpm build` on
 ## Repository layout
 
 ```text
-apps/web          React SPA (Task 1.5)
-apps/server       Express API and BullMQ worker entrypoints (Task 1.3+)
+apps/web          React SPA: auth screens, protected routes, app shell
+apps/server       Express API (worker entrypoint arrives in Week 2)
 packages/shared   Zod schemas, types and error codes shared by web and server
 docs/             Specifications, plan, decisions and progress log
 ```
