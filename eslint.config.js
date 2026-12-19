@@ -15,6 +15,9 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // Mongoose types schema options and dates as classes (SchemaTypeOptions, NativeDate),
+      // so its documented object-literal API and plain Dates are reported as false positives.
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
     },
   },
   {
