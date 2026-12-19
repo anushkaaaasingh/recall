@@ -44,3 +44,14 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **`sanitizeFilter`:** our own operators use `mongoose.trusted()`, e.g. the session expiry check.
 - **Lint:** `@typescript-eslint/no-unsafe-class-instance-assignment` is off, because it reports Mongoose's object-literal schema API and plain `Date`s as false positives.
 - **Response shapes:** signup → `201 { user }`, login → `200 { user }`, me → `200 { user }`, logout → `200 null`. `user` is always `PublicUser` from `@recall/shared`.
+
+## 2026-12-19 — Task 1.5 web foundation
+
+- **React Router 8.5** (latest at time of writing), used in data-router mode (`createBrowserRouter` / `createMemoryRouter` in tests). Routes live in one `routes` array shared by the app and the tests.
+- **Server state:** TanStack Query. The current user is the `["auth","me"]` query, where a 401 resolves to `null` (signed out) instead of an error. Logout clears the whole query cache so no private data outlives the session. No Zustand: nothing yet needs shared client state.
+- **API client:** same-origin `fetch('/api/…')`. Every success payload is validated with a Zod schema, and only the documented error envelope is surfaced to users; anything else becomes a generic message.
+- **Forms:** validated with the same shared Zod schemas as the API. Errors are tied to inputs with `aria-invalid`/`aria-describedby`, and focus moves to the first invalid field after a failed submit.
+- **Open redirects:** `?next=` passes through `safeRedirectPath`, which accepts only same-site paths and never `/login` or `/signup`.
+- **Visual direction:** neutral tokens in `apps/web/src/styles/index.css` (`@theme`) until UI references arrive (D5). Components use only token colours.
+- **`vercel.json` deferred to deployment (Week 6).** The `/api` rewrite needs the real API hostname, and committing a placeholder host would be a fake config. Dev parity comes from the Vite proxy, which keeps the browser's `Origin` header (`changeOrigin: false`) so the CSRF check behaves as in production.
+- **Browser end-to-end tests are not in the repo yet.** The journey was verified manually with a headless browser script (see PROGRESS). Adding Playwright to CI is a Week 6 candidate.
