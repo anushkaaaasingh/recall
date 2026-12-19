@@ -1,0 +1,20 @@
+# Local development infrastructure only. Not used in production.
+services:
+  mongodb:
+    # Atlas Local includes Atlas Search / Vector Search for later phases.
+    # Vector search support is verified before Week 3; see docs/DECISIONS.md.
+    image: mongodb/mongodb-atlas-local:8
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongodb-data:
+  mongodb-config:
