@@ -55,3 +55,22 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Visual direction:** neutral tokens in `apps/web/src/styles/index.css` (`@theme`) until UI references arrive (D5). Components use only token colours.
 - **`vercel.json` deferred to deployment (Week 6).** The `/api` rewrite needs the real API hostname, and committing a placeholder host would be a fake config. Dev parity comes from the Vite proxy, which keeps the browser's `Origin` header (`changeOrigin: false`) so the CSRF check behaves as in production.
 - **Browser end-to-end tests are not in the repo yet.** The journey was verified manually with a headless browser script (see PROGRESS). Adding Playwright to CI is a Week 6 candidate.
+
+## 2026-12-21 — Week 2 plan approved (D10, D11, D13–D15)
+
+| #   | Decision                                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- |
+| D10 | Object storage: local disk in dev/test, Cloudflare R2 (S3-compatible) in production, behind a `StorageProvider` interface        |
+| D11 | Scope: drop "saved findings"; defer password reset and email verification; account deletion in Week 5–6; search history optional |
+| D13 | Uploads parsed with streaming `busboy` and hard limits, plus a `%PDF-` magic-byte check                                          |
+| D14 | One saved copy of a URL per user: `409` pointing to the existing item, enforced by a unique partial index                        |
+| D15 | Week 2 worker does real queue plumbing but no fake progress: items stay `queued` with an explanation until Week 3 extraction     |
+
+## 2026-12-21 — Task 2.1 schemas and models
+
+- **Tags** are case-insensitive labels: trimmed, inner whitespace collapsed, lower-cased, de-duplicated, at most 20 per document and 40 characters each.
+- **Saved URLs:** http(s) only, at most 2,048 characters, no embedded credentials, fragment removed. Removing the fragment makes duplicate detection reliable and never changes what the server returns.
+- **List queries** are strict: unknown parameters are rejected (`400`) instead of ignored, so typos don't silently return unfiltered results. `limit` is at most 50.
+- **Title sort** is case-insensitive via the `{ locale: "en", strength: 2 }` collation, which is also on the index.
+- **Public mappers** are allow-lists, so `userId`, `storageKey` and `activeVersion` never reach clients. The strict shared response schemas catch any new field that isn't mapped deliberately.
+- **`packages/shared` adds the DOM lib** for the `URL` global, which exists in both browsers and Node.
