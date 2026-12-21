@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2) approved. Task 2.1 (schemas + models) in PR #7
+- **Current phase:** Phase 2 (Week 2). Task 2.1 merged; Task 2.2 (queue + worker) in PR #8
 - **Last updated:** 2026-12-19
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -17,7 +17,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [x] Authentication (API: Task 1.4; UI: Task 1.5)
 - [ ] Document and collection CRUD
 - [ ] PDF/URL/note ingestion
-- [ ] Background worker
+- [x] Background worker (queue plumbing only; processing in Week 3)
 - [ ] Extraction and chunking
 - [ ] Embeddings and vector retrieval
 - [ ] BM25
@@ -27,6 +27,58 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-21 — Task 2.2: Redis, ingestion queue and worker
+
+**Goal:**
+
+- Real background-job plumbing: a queue the API can enqueue to and a separately runnable worker that consumes it safely, without faking progress.
+
+**Implemented:**
+
+- Redis in `docker-compose.yml` (redis:8-alpine, persistence off) and as a CI service container.
+- Env: `REDIS_URL` (both processes), `WORKER_CONCURRENCY` (worker). The worker has its own smaller env schema.
+- `src/queue/redis.ts` (connection factory, `isRedisReady`) and `src/queue/ingestion.ts` (queue factory, job schema, deduped job ids, retry policy, `enqueueIngestion`).
+- `src/worker/ingestionProcessor.ts`: ownership-scoped load, stale/not-queued skips, a conditional update to `processingStage: "awaiting-extraction"`, and `UnrecoverableError` for bad payloads.
+- `src/worker.ts` entrypoint with graceful shutdown (waits for in-flight jobs, 30 s cap). Scripts: `pnpm dev:worker`, `start:worker`; tsup builds `dist/worker.js`.
+- Auth rate limiter on a Redis store; `/api/ready` checks MongoDB and Redis.
+
+**Files changed:**
+
+- `apps/server/src/{api.ts, app.ts, worker.ts}`, `src/config/env.ts`, `src/lib/logger.ts`, `src/middleware/rateLimit.ts`, `src/modules/auth/auth.routes.ts`
+- `apps/server/src/queue/{redis,ingestion}.ts`, `src/worker/ingestionProcessor.ts`
+- `apps/server/test/{ingestion.test.ts, auth.test.ts, env.test.ts, helpers/app.ts, helpers/redis.ts}`
+- `apps/server/{package.json, tsup.config.ts}` (bullmq 6.9.0, ioredis 6.2.0, rate-limit-redis 6.0.2)
+- Root: `package.json`, `pnpm-lock.yaml`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # with local Redis on :6379
+                    # shared 60, server 84, web 29: 173/173 passed
+pnpm build          # dist/api.js + dist/worker.js + web
+# Manual: built worker against Docker MongoDB + local Redis
+#   created a note, enqueued it (plus a duplicate claiming another owner, which collapsed by job id)
+#   -> "Ingestion job recorded"; document: status queued, stage awaiting-extraction
+#   SIGTERM -> "Shutting down worker" -> "Worker stopped"
+# Manual: built API /api/ready -> 200 with Redis up, 503 with REDIS_URL pointing at a closed port
+```
+
+**Tests / checks:**
+
+- 14 new server tests: enqueue dedupe per version, retry options, malformed payload rejected before Redis; processor records the stage, ignores another owner's document, skips stale versions, deleted and non-queued documents, and fails malformed jobs permanently; a real Worker consumes a real job end to end; `isRedisReady` live/closed; Redis-backed rate limit shared by two app instances; env tests for `REDIS_URL` and the worker env.
+
+**Known issues:**
+
+- Nothing enqueues jobs from the API yet (Task 2.4 adds the create endpoints).
+- The dev container's Docker daemon occasionally stops; local Redis was run directly with `redis-server` for these tests.
+
+**Next exact task:**
+
+- Task 2.3, storage provider: `StorageProvider` interface, `LocalDiskStorage` (generated keys under `users/<userId>/`, outside any web root) and an S3-compatible adapter for R2 (D10), selected by `STORAGE_DRIVER`, with round-trip and key-safety tests.
 
 ### 2026-12-21 — Task 2.1: document and collection schemas and models
 

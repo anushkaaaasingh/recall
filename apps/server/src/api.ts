@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { EnvValidationError, loadEnv } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
 import { createLogger } from "./lib/logger";
+import { createRedis, isRedisReady } from "./queue/redis";
 import { Session } from "./modules/auth/session.model";
 import { CollectionModel } from "./modules/collections/collection.model";
 import { DocumentModel } from "./modules/documents/document.model";
@@ -19,7 +20,16 @@ async function main(): Promise<void> {
   // names, session expiry),
   // so wait for them before accepting traffic.
   await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
-  const app = createApp({ env, logger, checkReadiness: () => isMongoReady() });
+  const redis = createRedis(env.REDIS_URL, logger, "recall-api");
+  const app = createApp({
+    env,
+    logger,
+    redis,
+    checkReadiness: async () => {
+      const [mongoReady, redisReady] = await Promise.all([isMongoReady(), isRedisReady(redis)]);
+      return mongoReady && redisReady;
+    },
+  });
 
   const server: Server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "API listening");
@@ -36,13 +46,13 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     server.close(() => {
-      disconnectMongo()
+      Promise.all([disconnectMongo(), redis.quit()])
         .then(() => {
           logger.info("Shutdown complete");
           process.exit(0);
         })
         .catch((err: unknown) => {
-          logger.error({ err }, "Error while disconnecting MongoDB");
+          logger.error({ err }, "Error while disconnecting from MongoDB or Redis");
           process.exit(1);
         });
     });

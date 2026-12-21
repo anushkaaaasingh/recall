@@ -1,18 +1,37 @@
 import { rateLimit } from "express-rate-limit";
+import type { Redis } from "ioredis";
+import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { AppError } from "../lib/errors";
 import { sendError } from "../lib/http";
 
-/**
- * Per-IP limiter. Uses the in-memory store, which is correct only for a single
- * API process; it moves to a Redis store when Redis arrives in Week 2.
- * Relies on `trust proxy` being set correctly so req.ip is the client's address.
- */
-export function createRateLimiter(options: { limit: number; windowMinutes: number }) {
+export type RateLimiterOptions = {
+  limit: number;
+  windowMinutes: number;
+  /** Key namespace, unique per limiter (e.g. "auth"). */
+  name: string;
+  /**
+   * Shared counter store. Without it the in-memory store is used, which is only
+   * correct for a single process (tests and local runs without Redis).
+   */
+  redis?: Redis | undefined;
+};
+
+/** Per-IP limiter. Relies on `trust proxy` being set so req.ip is the client's address. */
+export function createRateLimiter({ limit, windowMinutes, name, redis }: RateLimiterOptions) {
   return rateLimit({
-    windowMs: options.windowMinutes * 60 * 1000,
-    limit: options.limit,
+    windowMs: windowMinutes * 60 * 1000,
+    limit,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    ...(redis
+      ? {
+          store: new RedisStore({
+            prefix: `recall:rl:${name}:`,
+            sendCommand: (command: string, ...args: string[]) =>
+              redis.call(command, ...args) as Promise<RedisReply>,
+          }),
+        }
+      : {}),
     handler: (_req, res) => {
       sendError(
         res,

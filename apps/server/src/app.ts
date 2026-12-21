@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
+import type { Redis } from "ioredis";
 import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
@@ -16,10 +17,12 @@ export type AppDeps = {
   env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> & AuthEnv;
   logger: Logger;
   checkReadiness: ReadinessCheck;
+  /** Shared store for rate limits across API instances. Omitted in most unit tests. */
+  redis?: Redis;
 };
 
 /** Builds the Express app without listening, so tests can drive it with Supertest. */
-export function createApp({ env, logger, checkReadiness }: AppDeps): Express {
+export function createApp({ env, logger, checkReadiness, redis }: AppDeps): Express {
   const app = express();
 
   app.set("trust proxy", env.TRUST_PROXY);
@@ -41,7 +44,7 @@ export function createApp({ env, logger, checkReadiness }: AppDeps): Express {
   const api = express.Router();
   api.use(originCheck(env.CLIENT_ORIGIN));
   api.use(healthRouter(checkReadiness));
-  api.use("/auth", authRouter(env));
+  api.use("/auth", authRouter(env, redis));
   app.use("/api", api);
 
   app.use(notFoundHandler);
