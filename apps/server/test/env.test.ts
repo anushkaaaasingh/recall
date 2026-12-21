@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { EnvValidationError, loadEnv } from "../src/config/env";
+import { EnvValidationError, loadEnv, loadWorkerEnv } from "../src/config/env";
 
 const base = {
   CLIENT_ORIGIN: "http://localhost:5173",
   MONGODB_URI: "mongodb://localhost:27017/recall",
+  REDIS_URL: "redis://localhost:6379",
 };
 
 function problemsFor(source: NodeJS.ProcessEnv): string[] {
@@ -23,6 +24,7 @@ describe("loadEnv", () => {
       PORT: 4000,
       CLIENT_ORIGIN: ["http://localhost:5173"],
       MONGODB_URI: base.MONGODB_URI,
+      REDIS_URL: base.REDIS_URL,
       LOG_LEVEL: "info",
       TRUST_PROXY: false,
       SESSION_TTL_DAYS: 7,
@@ -36,6 +38,12 @@ describe("loadEnv", () => {
     const problems = problemsFor({});
     expect(problems.some((p) => p.startsWith("CLIENT_ORIGIN"))).toBe(true);
     expect(problems.some((p) => p.startsWith("MONGODB_URI"))).toBe(true);
+    expect(problems.some((p) => p.startsWith("REDIS_URL"))).toBe(true);
+  });
+
+  it("rejects a non-Redis REDIS_URL without echoing it", () => {
+    const problems = problemsFor({ ...base, REDIS_URL: "http://:hunter2@cache" });
+    expect(problems).toEqual(["REDIS_URL: Must be a redis:// or rediss:// connection string."]);
   });
 
   it("never includes the offending value in error messages", () => {
@@ -88,5 +96,25 @@ describe("loadEnv", () => {
       "PORT",
       "TRUST_PROXY",
     ]);
+  });
+});
+
+describe("loadWorkerEnv", () => {
+  it("needs only database, Redis and worker settings", () => {
+    expect(
+      loadWorkerEnv({ MONGODB_URI: base.MONGODB_URI, REDIS_URL: "rediss://cache:6380" }),
+    ).toEqual({
+      NODE_ENV: "development",
+      MONGODB_URI: base.MONGODB_URI,
+      REDIS_URL: "rediss://cache:6380",
+      LOG_LEVEL: "info",
+      WORKER_CONCURRENCY: 2,
+    });
+  });
+
+  it("bounds WORKER_CONCURRENCY", () => {
+    const env = { MONGODB_URI: base.MONGODB_URI, REDIS_URL: base.REDIS_URL };
+    expect(() => loadWorkerEnv({ ...env, WORKER_CONCURRENCY: "0" })).toThrow(EnvValidationError);
+    expect(() => loadWorkerEnv({ ...env, WORKER_CONCURRENCY: "17" })).toThrow(EnvValidationError);
   });
 });

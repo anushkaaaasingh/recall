@@ -46,7 +46,7 @@ Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work loca
 ```bash
 pnpm install
 cp .env.example .env          # fill in values; never commit .env
-docker compose up -d          # MongoDB (Atlas Local) on 127.0.0.1:27017
+docker compose up -d          # MongoDB (Atlas Local) on :27017, Redis on :6379
 ```
 
 ### Run the API
@@ -60,6 +60,14 @@ curl localhost:4000/api/ready    # 200 when MongoDB is reachable, otherwise 503
 Production build: `pnpm build`, then `pnpm --filter @recall/server start` with the environment set. The API refuses to start if any variable is missing or invalid and names which one.
 
 Auth endpoints (`/api/auth/signup`, `/login`, `/logout`, `/me`) use an HTTP-only session cookie. State-changing requests must send an `Origin` header matching `CLIENT_ORIGIN`, so when testing with curl add `-H "Origin: http://localhost:5173"`.
+
+### Run the background worker
+
+```bash
+pnpm dev:worker     # consumes the ingestion queue (separate process from the API)
+```
+
+In Week 2 the worker only records that an item is waiting for extraction (decision D15). Real processing arrives in Week 3.
 
 ### Run the web app
 
@@ -79,6 +87,8 @@ pnpm typecheck      # tsc --noEmit in every workspace package
 pnpm test           # Vitest in every workspace package
 ```
 
+Queue, worker and rate-limit tests need a running Redis (`docker compose up -d redis`, or set `TEST_REDIS_URL`). CI provides one as a service container.
+
 API integration tests start a throwaway MongoDB with `mongodb-memory-server`, which downloads a `mongod` binary on first run. If your network blocks that download, point it at a local binary:
 
 ```bash
@@ -91,7 +101,7 @@ CI (`.github/workflows/ci.yml`) runs the same four commands plus `pnpm build` on
 
 ```text
 apps/web          React SPA: auth screens, protected routes, app shell
-apps/server       Express API (worker entrypoint arrives in Week 2)
+apps/server       Express API (src/api.ts) and BullMQ worker (src/worker.ts)
 packages/shared   Zod schemas, types and error codes shared by web and server
 docs/             Specifications, plan, decisions and progress log
 ```

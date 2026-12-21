@@ -5,22 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/api.ts | pino-pretty",
+    "dev:worker": "tsx watch --env-file-if-exists=../../.env src/worker.ts | pino-pretty",
     "build": "tsup",
     "start": "node --enable-source-maps dist/api.js",
+    "start:worker": "node --enable-source-maps dist/worker.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@recall/shared": "workspace:*",
     "argon2": "0.45.3",
+    "bullmq": "6.9.0",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
     "helmet": "9.0.0",
+    "ioredis": "6.2.0",
     "mongoose": "9.13.6",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
+    "rate-limit-redis": "6.0.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

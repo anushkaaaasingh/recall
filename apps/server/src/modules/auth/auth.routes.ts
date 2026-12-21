@@ -1,5 +1,6 @@
 import { loginSchema, signupSchema } from "@recall/shared";
 import { Router } from "express";
+import type { Redis } from "ioredis";
 import { mongo } from "mongoose";
 import type { Env } from "../../config/env";
 import { AppError } from "../../lib/errors";
@@ -27,11 +28,13 @@ function cookieToken(cookies: unknown): unknown {
   return (cookies as Record<string, unknown> | undefined)?.[SESSION_COOKIE];
 }
 
-export function authRouter(env: AuthEnv): Router {
+export function authRouter(env: AuthEnv, redis?: Redis): Router {
   const router = Router();
   const limiter = createRateLimiter({
     limit: env.AUTH_RATE_LIMIT_MAX,
     windowMinutes: env.AUTH_RATE_LIMIT_WINDOW_MINUTES,
+    name: "auth",
+    redis,
   });
 
   router.post("/signup", limiter, async (req, res) => {
