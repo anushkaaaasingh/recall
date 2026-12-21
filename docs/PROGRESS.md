@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 1 complete (Tasks 1.1–1.5 merged; 1.6 verification in PR #6). Phase 2 plan awaiting approval
+- **Current phase:** Phase 2 (Week 2) approved. Task 2.1 (schemas + models) in PR #7
 - **Last updated:** 2026-12-19
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,48 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-21 — Task 2.1: document and collection schemas and models
+
+**Goal:**
+
+- The shared contracts and database models every Week 2 endpoint and screen builds on.
+
+**Implemented:**
+
+- `packages/shared`: document types and statuses; title, description, tag(s), collection-id, source-URL and note schemas; `createNoteSchema`, `createUrlDocumentSchema`, `updateDocumentSchema`, `listDocumentsQuerySchema`; `documentSummarySchema`, `documentDetailSchema`, `paginatedSchema`; collection create, update and public schemas.
+- `apps/server`: `DocumentModel` (with `activeVersion`, `noteText` hidden by default, `processingError {code,message}`, userId-first indexes, case-insensitive title index, unique URL per user) and `CollectionModel` (name unique per user, case-insensitive), plus allow-list mappers.
+- API startup also waits for the Document and Collection indexes.
+
+**Files changed:**
+
+- `packages/shared/src/schemas/{documents,collections}.ts` (+ tests), `packages/shared/src/index.ts`, `packages/shared/tsconfig.json`
+- `apps/server/src/modules/documents/document.model.ts`, `apps/server/src/modules/collections/collection.model.ts`, `apps/server/src/api.ts`, `apps/server/test/library-models.test.ts`
+- `docs/DATABASE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, server 70, web 29: 159/159 passed
+pnpm build          # server + web OK
+```
+
+**Tests / checks:**
+
+- 33 new shared tests (tag normalisation and limits, URL rules incl. credentials, schemes and fragments, note cap, strict create/update, list query defaults/coercion/rejections, strict public shapes) and 11 model tests (defaults, enum validation, URL uniqueness per user and not across users or types, hidden note text, case-insensitive sort and names, index coverage, mapper output passes the strict schemas without internal fields).
+- Bug caught by the tests and fixed: a URL refinement threw on an unparseable input instead of reporting an error (the same Zod behaviour seen in Task 1.3).
+
+**Known issues:**
+
+- None new. No endpoints use these yet (Tasks 2.4–2.6).
+
+**Next exact task:**
+
+- Task 2.2, Redis + BullMQ: add Redis to Docker Compose and CI, an `ingestion` queue with deduped job ids, a separately runnable `worker.ts` that verifies ownership and records `awaiting-extraction` without faking progress (D15), the auth rate limiter on a Redis store, and `/api/ready` checking Redis.
 
 ### 2026-12-19 — Task 1.6: Phase 1 verification and checkpoint
 
