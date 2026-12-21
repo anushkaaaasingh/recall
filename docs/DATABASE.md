@@ -2,6 +2,14 @@
 
 Database: MongoDB with Mongoose. All user-owned records must include `userId` and be queried with ownership constraints.
 
+> **Implemented differences (2026-12-21, Task 2.1).** See `docs/DECISIONS.md`.
+>
+> - `Document` has no `extractedText` (16 MB limit, list size). Notes keep their body in `noteText` (≤ 100,000 chars, excluded from queries by default). Extracted PDF/URL text lives in chunks from Week 3.
+> - `Document.activeVersion` (starts at 0) versions processed content. Chunks will carry `ingestVersion`, and their unique index becomes `{ documentId, ingestVersion, chunkIndex }`.
+> - `processingError` is `{ code, message }` (safe message only), not a bare string.
+> - Extra indexes: `{ userId, updatedAt }`, `{ userId, tags }`, `{ userId, collectionIds }`, `{ userId, title }` with case-insensitive collation, and a unique partial `{ userId, sourceUrl }` for `type: "url"` (D14).
+> - Collections: `{ userId, name }` is unique with case-insensitive collation. Membership stays as `Document.collectionIds`.
+
 ## 1. User
 
 ```ts

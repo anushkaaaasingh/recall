@@ -4,6 +4,8 @@ import { EnvValidationError, loadEnv } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
 import { createLogger } from "./lib/logger";
 import { Session } from "./modules/auth/session.model";
+import { CollectionModel } from "./modules/collections/collection.model";
+import { DocumentModel } from "./modules/documents/document.model";
 import { User } from "./modules/auth/user.model";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -13,9 +15,10 @@ async function main(): Promise<void> {
   const logger = createLogger(env);
 
   await connectMongo(env.MONGODB_URI, logger);
-  // Unique and TTL indexes enforce correctness (duplicate emails, session expiry),
+  // Unique and TTL indexes enforce correctness (duplicate emails and URLs, collection
+  // names, session expiry),
   // so wait for them before accepting traffic.
-  await Promise.all([User.init(), Session.init()]);
+  await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
   const app = createApp({ env, logger, checkReadiness: () => isMongoReady() });
 
   const server: Server = app.listen(env.PORT, () => {
