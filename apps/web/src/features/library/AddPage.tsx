@@ -129,6 +129,7 @@ function NoteForm() {
 
 function UrlForm() {
   const save = useSaveUrl();
+  const [existingId, setExistingId] = useState<string | null>(null);
   const collections = useCollections();
   const afterSave = useAfterSave();
   const { formRef, validate, handleServerError, errorFor, formError } =
@@ -136,6 +137,7 @@ function UrlForm() {
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    setExistingId(null);
     const form = new FormData(event.currentTarget);
     const input = validate({
       url: form.get("url"),
@@ -148,7 +150,12 @@ function UrlForm() {
       onSuccess: ({ document }) => {
         afterSave(document.title);
       },
-      onError: handleServerError,
+      onError: (err) => {
+        if (err instanceof ApiClientError && err.code === "CONFLICT") {
+          setExistingId(err.details?.existingDocumentId ?? null);
+        }
+        handleServerError(err);
+      },
     });
   }
 
@@ -160,7 +167,19 @@ function UrlForm() {
       className="flex flex-col gap-5"
       aria-label="Save a web page"
     >
-      {formError ? <ErrorAlert>{formError}</ErrorAlert> : null}
+      {formError ? (
+        <ErrorAlert>
+          {formError}{" "}
+          {existingId ? (
+            <Link
+              to={`/library/${existingId}`}
+              className="font-semibold underline underline-offset-2"
+            >
+              Open the saved copy
+            </Link>
+          ) : null}
+        </ErrorAlert>
+      ) : null}
       <TextField
         label="Web address"
         name="url"

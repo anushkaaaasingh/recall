@@ -100,7 +100,12 @@ export function DashboardPage() {
             {recent.data.items.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
                 <div className="min-w-0">
-                  <p className="break-words font-medium text-ink">{doc.title}</p>
+                  <Link
+                    to={`/library/${doc.id}`}
+                    className="break-words font-medium text-ink underline-offset-2 hover:underline"
+                  >
+                    {doc.title}
+                  </Link>
                   <p className="text-sm text-ink-muted">
                     {TYPE_LABELS[doc.type]} · {formatDate(doc.createdAt)}
                   </p>

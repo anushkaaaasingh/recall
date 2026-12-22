@@ -129,3 +129,10 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Client PDF pre-check** (name, empty, size against `DEFAULT_MAX_UPLOAD_MB`) only gives faster feedback. The server stays the authority and its 413/415 verdict is shown on the file field.
 - **Dashboard counts are real:** one `limit=1` list request per status, reading `total`. Processing and Ready show 0 until Week 3, because that's the truth.
 - **Honest status copy (D15):** queued items read "Saved. Waiting for processing.", and the library shows one notice explaining that extraction isn't built yet.
+
+## 2026-12-22 — Task 2.7 library UI, part B
+
+- **Optimistic updates where they're safe:** document metadata (title, description, tags, collections) and collection renames show immediately and roll back on error, with the server's message. New note text isn't optimistic: it changes processing state, so the screen waits for the server's version.
+- **Delete confirmations are inline panels, not `window.confirm`.** Focus moves to Cancel when the panel opens and returns to the trigger when it closes. The copy says what is and isn't removed (a collection's items are kept).
+- **Unknown, deleted and other users' item ids all show "Item not found"**, matching the API's single 404.
+- **External source links** open in a new tab with `rel="noopener noreferrer nofollow"`.
