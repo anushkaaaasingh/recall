@@ -5,6 +5,7 @@ import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
 import { createLogger } from "./lib/logger";
 import { createIngestionEnqueuer, createIngestionQueue } from "./queue/ingestion";
 import { createRedis, isRedisReady } from "./queue/redis";
+import { createStorageCleanupEnqueuer, createStorageCleanupQueue } from "./queue/storageCleanup";
 import { createStorage } from "./storage";
 import { Session } from "./modules/auth/session.model";
 import { CollectionModel } from "./modules/collections/collection.model";
@@ -24,12 +25,17 @@ async function main(): Promise<void> {
   await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
   const redis = createRedis(env.REDIS_URL, logger, "recall-api");
   const ingestionQueue = createIngestionQueue(redis);
+  const cleanupQueue = createStorageCleanupQueue(redis);
   const storage = createStorage(env);
   const app = createApp({
     env,
     logger,
     redis,
-    documents: { storage, enqueue: createIngestionEnqueuer(ingestionQueue) },
+    documents: {
+      storage,
+      enqueue: createIngestionEnqueuer(ingestionQueue),
+      enqueueStorageCleanup: createStorageCleanupEnqueuer(cleanupQueue),
+    },
     checkReadiness: async () => {
       const [mongoReady, redisReady] = await Promise.all([isMongoReady(), isRedisReady(redis)]);
       return mongoReady && redisReady;
@@ -51,8 +57,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     server.close(() => {
-      ingestionQueue
-        .close()
+      Promise.all([ingestionQueue.close(), cleanupQueue.close()])
         .then(() => Promise.all([disconnectMongo(), redis.quit()]))
         .then(() => {
           logger.info("Shutdown complete");

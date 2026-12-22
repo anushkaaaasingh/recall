@@ -104,3 +104,12 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Server-chosen titles are flagged** (`autoTitle`) so Week 3 extraction can replace them, but never a title the user typed.
 - **Foreign collection ids** are rejected exactly like missing ones (400 on `collectionIds`), so responses never reveal other users' data.
 - **Not added (yet):** a per-user rate limit on create/upload. Recorded as a known issue; to revisit with the Week 5 hardening pass.
+
+## 2026-12-22 — Task 2.5 library read, update, delete
+
+- **One 404 for malformed, missing and foreign ids**, so responses never confirm that someone else's document exists.
+- **Chunk deletion before the Chunk model exists:** delete removes rows from the `chunks` collection by `{ documentId, userId }` through the raw driver. Week 3 swaps in the model; the behaviour is already tested.
+- **File cleanup is a separate BullMQ queue (`storage-cleanup`)** handled by the worker: 8 attempts with exponential backoff, job id `cleanup-<documentId>`. The processor only deletes keys under `users/<job userId>/`. Storage deletes are idempotent, so retries are safe. If the queue is unreachable, the API deletes the file inline and logs an error if that also fails.
+- **Editing note text bumps `activeVersion`** and re-queues processing (PHASE1_PLAN gap 4). The ingestion worker already skips jobs for older versions.
+- **`q` searches metadata with an escaped, case-insensitive regex.** Fine at MVP scale; content search is the `/search` work in Week 4.
+- **New CI step `scripts/check-server-dist.sh`:** it loads the built `dist/api.js` and `dist/worker.js` under plain Node. A named import of `connection` from mongoose passed every Vitest test but crashed the built API (mongoose is CommonJS). A manual smoke run caught it, and this check now catches that kind of bug in CI.
