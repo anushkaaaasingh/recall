@@ -117,6 +117,18 @@ For every `:id` route, a malformed id, a missing id and another user's id all re
 
 Define whether deleting a collection removes only the collection or also its documents. MVP default: deleting a collection does not delete documents.
 
+### 4.1 Implemented (Task 2.6)
+
+Collection bodies: `{ id, name, description?, color?, documentCount, createdAt, updatedAt }`. `documentCount` counts only the caller's documents.
+
+- **`POST /collections`**: `{ name (1–80), description? (≤ 500), color? (#rrggbb) }` → `201 { collection }`. Names are unique per user ignoring case, so a duplicate returns `409 CONFLICT`. Each user can have at most 500 collections (`400` beyond that).
+- **`GET /collections`** → `{ items }`, sorted by name ignoring case. Not paginated, because the 500 cap bounds it.
+- **`GET /collections/:id`** → `{ collection }`. List members with `GET /documents?collectionId=<id>`.
+- **`PATCH /collections/:id`**: any of `name`, `description` (`null` clears it), `color` (`null` clears it) → `{ collection }`. Renaming to another collection's name returns `409`. Changing only the case of its own name is allowed.
+- **`DELETE /collections/:id`** → `204`. Removes the collection and pulls it from the user's documents. Documents are never deleted.
+
+Malformed, missing and other users' ids all return the same `404`.
+
 ## 5. Search
 
 `POST /search`
