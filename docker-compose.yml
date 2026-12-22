@@ -27,6 +27,13 @@ services:
       timeout: 3s
       retries: 10
 
+  s3:
+    # S3-compatible server for testing the S3 storage adapter locally.
+    # The app uses local disk in development unless STORAGE_DRIVER=s3.
+    image: motoserver/moto:latest
+    ports:
+      - "127.0.0.1:9000:5000"
+
 volumes:
   mongodb-data:
   mongodb-config:

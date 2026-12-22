@@ -21,8 +21,13 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      s3:
+        image: motoserver/moto:latest
+        ports:
+          - 9000:5000
     env:
       TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_ENDPOINT: http://localhost:9000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
