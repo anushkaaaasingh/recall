@@ -1,0 +1,119 @@
+import {
+  collectionWithCountSchema,
+  documentDetailSchema,
+  documentSummarySchema,
+  paginatedSchema,
+  type CreateNoteInput,
+  type CreateUrlDocumentInput,
+  type DocumentStatus,
+  type ListDocumentsQuery,
+  type UploadPdfFields,
+} from "@recall/shared";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import { apiRequest, uploadRequest } from "../../lib/api";
+
+export const documentKeys = {
+  all: ["documents"] as const,
+  list: (query: Partial<ListDocumentsQuery>) => ["documents", "list", query] as const,
+  count: (status: DocumentStatus | "all") => ["documents", "count", status] as const,
+  detail: (id: string) => ["documents", "detail", id] as const,
+};
+export const collectionKeys = { all: ["collections"] as const };
+
+const listSchema = paginatedSchema(documentSummarySchema);
+const detailEnvelope = z.object({ document: documentDetailSchema });
+const collectionsEnvelope = z.object({ items: z.array(collectionWithCountSchema) });
+
+/** Builds the query string, leaving out defaults and empty values so URLs stay short. */
+export function toSearch(query: Partial<ListDocumentsQuery>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === "") continue;
+    params.set(key, String(value));
+  }
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+export function useDocuments(query: Partial<ListDocumentsQuery>) {
+  return useQuery({
+    queryKey: documentKeys.list(query),
+    queryFn: ({ signal }) =>
+      apiRequest(`/documents${toSearch(query)}`, { schema: listSchema, signal }),
+    // Keep the old page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Total documents with a status (or all), using a one-item page. */
+export function useDocumentCount(status: DocumentStatus | "all") {
+  return useQuery({
+    queryKey: documentKeys.count(status),
+    queryFn: async ({ signal }) => {
+      const query = status === "all" ? { limit: 1 } : { limit: 1, status };
+      const page = await apiRequest(`/documents${toSearch(query)}`, { schema: listSchema, signal });
+      return page.total;
+    },
+  });
+}
+
+export function useCollections() {
+  return useQuery({
+    queryKey: collectionKeys.all,
+    queryFn: ({ signal }) => apiRequest("/collections", { schema: collectionsEnvelope, signal }),
+    select: (data) => data.items,
+  });
+}
+
+function useInvalidateLibrary() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+      // Collection document counts change too.
+      queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
+    ]);
+}
+
+export function useCreateNote() {
+  const invalidate = useInvalidateLibrary();
+  return useMutation({
+    mutationFn: (input: CreateNoteInput) =>
+      apiRequest("/documents/notes", { method: "POST", body: input, schema: detailEnvelope }),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useSaveUrl() {
+  const invalidate = useInvalidateLibrary();
+  return useMutation({
+    mutationFn: (input: CreateUrlDocumentInput) =>
+      apiRequest("/documents/url", { method: "POST", body: input, schema: detailEnvelope }),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export type UploadInput = UploadPdfFields & {
+  file: File;
+  onProgress?: (fraction: number) => void;
+};
+
+export function useUploadPdf() {
+  const invalidate = useInvalidateLibrary();
+  return useMutation({
+    mutationFn: ({ file, title, tags, collectionIds, onProgress }: UploadInput) => {
+      const form = new FormData();
+      if (title) form.append("title", title);
+      for (const tag of tags ?? []) form.append("tags", tag);
+      for (const id of collectionIds ?? []) form.append("collectionIds", id);
+      // The file goes last, so the text fields are already parsed when it streams in.
+      form.append("file", file, file.name);
+      return uploadRequest("/documents/upload", form, {
+        schema: detailEnvelope,
+        ...(onProgress ? { onProgress } : {}),
+      });
+    },
+    onSuccess: () => invalidate(),
+  });
+}

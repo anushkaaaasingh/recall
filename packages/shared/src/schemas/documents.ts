@@ -16,6 +16,8 @@ export const URL_MAX_LENGTH = 2048;
 export const NOTE_MAX_LENGTH = 100_000;
 export const COLLECTIONS_PER_DOCUMENT_MAX = 50;
 export const LIST_LIMIT_MAX = 50;
+/** Server default for MAX_UPLOAD_MB. The web app uses it only for a friendly pre-check. */
+export const DEFAULT_MAX_UPLOAD_MB = 25;
 
 export const titleSchema = z
   .string({ error: "Title is required." })

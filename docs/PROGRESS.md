@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.5 merged; Task 2.6 (collections) in PR #12
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.6 merged; Task 2.7 part A (library UI) in PR #13
 - **Last updated:** 2026-12-22
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,52 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.7 part A: dashboard, library list, add page
+
+**Goal:**
+
+- First half of the library UI from `PHASE2_PLAN.md` §2.7.
+
+**Implemented:**
+
+- Dashboard: real counts per status, the 5 most recent items, and Add actions.
+- Library page: search, tag, type, status, collection and sort filters kept in the URL; pagination; status badges with honest copy; the one-time processing notice; first-run and filtered empty states; error with retry.
+- Add page: note, web page and PDF forms validated with the shared schemas. Server field errors are mapped onto the form. A duplicate URL shows the server's message. PDF upload pre-checks, shows progress and puts the server's 413/415 on the file field. On success it returns to the library with a confirmation.
+- Main navigation (Dashboard, Library). New `TextArea`, `Select`, `SuccessAlert`, `InfoNote` and a `danger` button variant. Success colour tokens.
+- `apiRequest` errors now carry `details`, and `uploadRequest` (XHR with progress) was added. `DEFAULT_MAX_UPLOAD_MB` moved to shared and the server default uses it.
+
+**Files changed:**
+
+- New: `apps/web/src/features/library/{documentsApi.ts,status.tsx,formFields.tsx,LibraryPage.tsx,AddPage.tsx,library.test.tsx}`, `apps/web/src/components/ui/{TextArea,Select}.tsx`
+- Changed: `apps/web/src/{lib/api.ts,app/routes.tsx,app/AppShell.tsx,features/dashboard/DashboardPage.tsx,components/ui/{Alert,Button}.tsx,styles/index.css,features/auth/auth.test.tsx}`, `packages/shared/src/schemas/documents.ts`, `apps/server/src/config/env.ts`
+- Docs: `DECISIONS.md`, `PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 46, server 198: 304/304 passed
+pnpm build && ./scripts/check-server-dist.sh
+```
+
+Browser check with Playwright against the built API and worker plus the Vite dev server (real MongoDB and Redis): sign up → empty dashboard → write a note → save a URL → duplicate URL shows 409 message → upload a PDF → disguised PDF rejected on the file field → library lists 3 queued items → type filter updates the URL to `?type=pdf` and shows 1 item → dashboard counts 3/0/0/0. The only console errors were the expected 401 (pre-login session check), 409 and 415 responses. Screenshots are in `/mnt/project-files/recall/screenshots/05–10`.
+
+**Tests / checks:**
+
+- 17 new component tests: URL filter parsing; list rendering with honest status text and a single notice; filter, sort and search building the API query and resetting the page; pagination; both empty states; error with retry; note client validation with focus; server field-error mapping; normalised note submit and confirmation; URL scheme validation; duplicate URL; PDF pre-checks; pre-check blocking upload; multipart field order, progress, and redirect; server 415 shown on the file field; dashboard counts and links.
+
+**Known issues:**
+
+- Items aren't clickable until part B adds the detail page.
+- The PDF pre-check uses the default 25 MB. If the server is configured lower, the server's 413 message is shown instead.
+
+**Next exact task:**
+
+- Task 2.7 part B: document detail page (metadata, note text, tag and collection editing with optimistic update and rollback, delete with confirmation), linking list items and the duplicate-URL message to it, and the collections page (list with counts, create, rename, delete with confirmation).
 
 ### 2026-12-22 — Task 2.6: collections
 
