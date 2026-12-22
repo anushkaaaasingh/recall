@@ -3,7 +3,9 @@ import { createApp } from "./app";
 import { EnvValidationError, loadEnv } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
 import { createLogger } from "./lib/logger";
+import { createIngestionEnqueuer, createIngestionQueue } from "./queue/ingestion";
 import { createRedis, isRedisReady } from "./queue/redis";
+import { createStorage } from "./storage";
 import { Session } from "./modules/auth/session.model";
 import { CollectionModel } from "./modules/collections/collection.model";
 import { DocumentModel } from "./modules/documents/document.model";
@@ -21,10 +23,13 @@ async function main(): Promise<void> {
   // so wait for them before accepting traffic.
   await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
   const redis = createRedis(env.REDIS_URL, logger, "recall-api");
+  const ingestionQueue = createIngestionQueue(redis);
+  const storage = createStorage(env);
   const app = createApp({
     env,
     logger,
     redis,
+    documents: { storage, enqueue: createIngestionEnqueuer(ingestionQueue) },
     checkReadiness: async () => {
       const [mongoReady, redisReady] = await Promise.all([isMongoReady(), isRedisReady(redis)]);
       return mongoReady && redisReady;
@@ -46,7 +51,9 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     server.close(() => {
-      Promise.all([disconnectMongo(), redis.quit()])
+      ingestionQueue
+        .close()
+        .then(() => Promise.all([disconnectMongo(), redis.quit()]))
         .then(() => {
           logger.info("Shutdown complete");
           process.exit(0);

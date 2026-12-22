@@ -62,6 +62,37 @@ Suggested list query parameters:
 
 Upload endpoint must enforce file size and type limits. URL endpoint must use SSRF-safe fetching in the worker.
 
+### 3.1 Create endpoints (implemented, Task 2.4)
+
+All three require a session and an allowed `Origin`. Each creates a document with `status: "queued"`, enqueues one ingestion job, and returns `201 { document }` (`DocumentDetail`). If the job queue can't be reached within 5 seconds, the document is still saved but returned with `status: "failed"` and `processingError.code: "QUEUE_UNAVAILABLE"`, so it is never left silently stuck.
+
+**`POST /documents/notes`** (JSON): `{ title, text, tags?, collectionIds? }`. `text` ≤ 100,000 characters.
+
+**`POST /documents/url`** (JSON): `{ url, title?, tags?, collectionIds? }`. Only `http(s)`, no embedded credentials, ≤ 2048 characters; the `#fragment` is dropped. The URL is saved, not fetched. Without a title, the URL is used until extraction finds the page title. Saving a URL the user already has returns `409 CONFLICT` with `error.details.existingDocumentId` (D14). Other users can save the same URL.
+
+**`POST /documents/upload`** (`multipart/form-data`):
+
+| Part            | Required | Notes                                                   |
+| --------------- | -------- | ------------------------------------------------------- |
+| `file`          | yes      | Exactly one file. Name must end in `.pdf`               |
+| `title`         | no       | Defaults to the file name without `.pdf`                |
+| `tags`          | no       | Repeat the field once per tag (≤ 20)                    |
+| `collectionIds` | no       | Repeat once per collection; all must belong to the user |
+
+The file is streamed to private storage as it arrives (D13). The browser's MIME type is ignored: the first bytes must be `%PDF-`.
+
+| Failure                                                                                    | Response                    |
+| ------------------------------------------------------------------------------------------ | --------------------------- |
+| Larger than `MAX_UPLOAD_MB` (checked while streaming, and up front from `Content-Length`)  | `413 FILE_TOO_LARGE`        |
+| Not named `.pdf`, empty, or not starting with `%PDF-`                                      | `415 UNSUPPORTED_FILE_TYPE` |
+| No file, two files, unknown or repeated fields, invalid tags or collections, not multipart | `400 VALIDATION_ERROR`      |
+
+On any failure nothing is kept: a partly stored file is deleted.
+
+**Collection ids** on all three endpoints must belong to the caller. Another user's id is reported exactly like a missing one: `400 VALIDATION_ERROR` on `collectionIds`.
+
+Error bodies may include `details` (string map) for machine-readable extras.
+
 ## 4. Collections
 
 | Method | Path               | Purpose                |

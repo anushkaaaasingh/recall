@@ -9,20 +9,27 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { originCheck } from "./middleware/originCheck";
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter, type AuthEnv } from "./modules/auth/auth.routes";
+import {
+  documentsRouter,
+  type DocumentsDeps,
+  type DocumentsEnv,
+} from "./modules/documents/document.routes";
 import { healthRouter, type ReadinessCheck } from "./modules/health/health.routes";
 
 export const JSON_BODY_LIMIT = "100kb";
 
 export type AppDeps = {
-  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> & AuthEnv;
+  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> & AuthEnv & DocumentsEnv;
   logger: Logger;
   checkReadiness: ReadinessCheck;
   /** Shared store for rate limits across API instances. Omitted in most unit tests. */
   redis?: Redis;
+  /** File storage and the ingestion queue used by the document endpoints. */
+  documents: DocumentsDeps;
 };
 
 /** Builds the Express app without listening, so tests can drive it with Supertest. */
-export function createApp({ env, logger, checkReadiness, redis }: AppDeps): Express {
+export function createApp({ env, logger, checkReadiness, redis, documents }: AppDeps): Express {
   const app = express();
 
   app.set("trust proxy", env.TRUST_PROXY);
@@ -45,6 +52,7 @@ export function createApp({ env, logger, checkReadiness, redis }: AppDeps): Expr
   api.use(originCheck(env.CLIENT_ORIGIN));
   api.use(healthRouter(checkReadiness));
   api.use("/auth", authRouter(env, redis));
+  api.use("/documents", documentsRouter(env, documents));
   app.use("/api", api);
 
   app.use(notFoundHandler);
