@@ -93,6 +93,18 @@ On any failure nothing is kept: a partly stored file is deleted.
 
 Error bodies may include `details` (string map) for machine-readable extras.
 
+### 3.2 Read, update, delete (implemented, Task 2.5)
+
+For every `:id` route, a malformed id, a missing id and another user's id all return the same `404 NOT_FOUND`.
+
+**`GET /documents`**: query `page` (≥ 1, default 1), `limit` (1–50, default 20), `type`, `status`, `tag` (normalised like stored tags), `collectionId`, `sortBy` (`createdAt` | `updatedAt` | `title`, default `createdAt`), `sortOrder` (`asc` | `desc`, default `desc`), `q` (case-insensitive substring of title or description; characters are literal). Unknown or repeated parameters return `400`. Returns `{ items: DocumentSummary[], page, limit, total }`. Note text is never included in lists. Title sorting ignores case.
+
+**`GET /documents/:id`** → `{ document: DocumentDetail }` (includes `noteText` for notes).
+
+**`PATCH /documents/:id`** (JSON, at least one of): `title`, `description` (`null` clears it), `tags` (replaces), `collectionIds` (replaces; all must be the caller's), `noteText` (notes only, else `400`). Changed note text starts a new processing version: `status` returns to `queued`, old processing stage and error are cleared, and a new job is queued. Unchanged text does nothing. → `{ document }`.
+
+**`DELETE /documents/:id`** → `204`. Deletes the document and its chunks. Collection membership is stored on the document, so it goes too. A stored PDF is removed by a retryable `storage-cleanup` job in the worker. If that queue is unreachable, the API deletes the file directly.
+
 ## 4. Collections
 
 | Method | Path               | Purpose                |

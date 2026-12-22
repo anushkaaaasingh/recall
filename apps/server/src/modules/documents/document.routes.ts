@@ -1,22 +1,38 @@
 import {
   createNoteSchema,
   createUrlDocumentSchema,
+  listDocumentsQuerySchema,
   TITLE_MAX_LENGTH,
+  updateDocumentSchema,
   uploadPdfFieldsSchema,
   type CreateDocumentResponse,
+  type DocumentSummary,
+  type Paginated,
 } from "@recall/shared";
 import { Router, type Request } from "express";
+// `connection` isn't detectable as a named ESM export of mongoose's CommonJS build.
+import mongoose, { trusted, type QueryFilter, type UpdateQuery } from "mongoose";
 import type { Env } from "../../config/env";
 import { validationError } from "../../lib/errors";
 import { parseInput, sendSuccess } from "../../lib/http";
 import { getAuth, requireAuth } from "../../middleware/requireAuth";
 import type { EnqueueIngestion } from "../../queue/ingestion";
+import type { EnqueueStorageCleanup } from "../../queue/storageCleanup";
 import type { StorageProvider } from "../../storage";
-import { DocumentModel, toDocumentDetail, type DocumentRecord } from "./document.model";
+import {
+  DocumentModel,
+  toDocumentDetail,
+  toDocumentSummary,
+  type DocumentRecord,
+} from "./document.model";
 import {
   assertOwnedCollections,
+  CHUNKS_COLLECTION,
   duplicateUrlError,
   enqueueOrMarkFailed,
+  escapeRegex,
+  documentNotFound,
+  findOwnedDocument,
   isDuplicateKeyError,
   titleFromFilename,
 } from "./document.service";
@@ -28,7 +44,11 @@ import {
 } from "./upload";
 
 export type DocumentsEnv = Pick<Env, "MAX_UPLOAD_MB">;
-export type DocumentsDeps = { storage: StorageProvider; enqueue: EnqueueIngestion };
+export type DocumentsDeps = {
+  storage: StorageProvider;
+  enqueue: EnqueueIngestion;
+  enqueueStorageCleanup: EnqueueStorageCleanup;
+};
 
 function created(res: Parameters<typeof sendSuccess>[0], doc: DocumentRecord): void {
   const body: CreateDocumentResponse = { document: toDocumentDetail(doc) };
@@ -125,6 +145,137 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps): Router 
       throw err;
     }
     created(res, await enqueueOrMarkFailed(doc.toObject(), deps.enqueue, req.log));
+  });
+
+  router.get("/", async (req, res) => {
+    const { userId } = getAuth(req);
+    const query = parseInput(listDocumentsQuerySchema, req.query);
+
+    const filter: QueryFilter<DocumentRecord> = { userId };
+    if (query.type) filter.type = query.type;
+    if (query.status) filter.status = query.status;
+    if (query.tag) filter.tags = query.tag;
+    if (query.collectionId) filter.collectionIds = query.collectionId;
+    if (query.q) {
+      // Metadata only (title, description). Content search is /search, from Week 4.
+      const pattern = trusted({ $regex: escapeRegex(query.q), $options: "i" });
+      filter.$or = [{ title: pattern }, { description: pattern }];
+    }
+
+    const direction = query.sortOrder === "asc" ? 1 : -1;
+    const [items, total] = await Promise.all([
+      DocumentModel.find(filter)
+        // _id breaks ties so pages never repeat or skip items.
+        .sort({ [query.sortBy]: direction, _id: direction })
+        .collation({ locale: "en", strength: 2 })
+        .skip((query.page - 1) * query.limit)
+        .limit(query.limit)
+        .lean<DocumentRecord[]>(),
+      DocumentModel.countDocuments(filter),
+    ]);
+    const body: Paginated<DocumentSummary> = {
+      items: items.map(toDocumentSummary),
+      page: query.page,
+      limit: query.limit,
+      total,
+    };
+    sendSuccess(res, body);
+  });
+
+  router.get("/:id", async (req, res) => {
+    const { userId } = getAuth(req);
+    const doc = await findOwnedDocument(userId, req.params.id, { withNoteText: true });
+    sendSuccess(res, { document: toDocumentDetail(doc) });
+  });
+
+  router.patch("/:id", async (req, res) => {
+    const { userId } = getAuth(req);
+    const existing = await findOwnedDocument(userId, req.params.id, { withNoteText: true });
+    const input = parseInput(updateDocumentSchema, req.body);
+
+    if (input.noteText !== undefined && existing.type !== "note") {
+      throw validationError({ noteText: ["Only notes have editable text."] });
+    }
+
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ""> = {};
+    if (input.title !== undefined) {
+      $set.title = input.title;
+      $set.autoTitle = false;
+    }
+    if (input.description === null) $unset.description = "";
+    else if (input.description !== undefined) $set.description = input.description;
+    if (input.tags !== undefined) $set.tags = input.tags;
+    if (input.collectionIds !== undefined) {
+      $set.collectionIds = await assertOwnedCollections(userId, input.collectionIds);
+    }
+
+    // New note text means new content: start a new version and process it again.
+    const textChanged = input.noteText !== undefined && input.noteText !== existing.noteText;
+    const update: UpdateQuery<DocumentRecord> = {};
+    if (textChanged) {
+      $set.noteText = input.noteText;
+      $set.status = "queued";
+      $unset.processingStage = "";
+      $unset.processingError = "";
+      $unset.processedAt = "";
+      update.$inc = { activeVersion: 1 };
+    }
+    if (Object.keys($set).length > 0) update.$set = $set;
+    if (Object.keys($unset).length > 0) update.$unset = $unset;
+
+    const updated = await DocumentModel.findOneAndUpdate({ _id: existing._id, userId }, update, {
+      returnDocument: "after",
+      runValidators: true,
+    })
+      .select("+noteText")
+      .lean<DocumentRecord>();
+    if (!updated) throw documentNotFound(); // deleted concurrently
+
+    const result = textChanged
+      ? await enqueueOrMarkFailed(updated, deps.enqueue, req.log)
+      : updated;
+    sendSuccess(res, { document: toDocumentDetail(result) });
+  });
+
+  router.delete("/:id", async (req, res) => {
+    const { userId } = getAuth(req);
+    const existing = await findOwnedDocument(userId, req.params.id);
+
+    const deleted = await DocumentModel.findOneAndDelete({
+      _id: existing._id,
+      userId,
+    }).lean<DocumentRecord>();
+    if (!deleted) throw documentNotFound(); // deleted concurrently
+
+    // Derived data. Collection membership lives on the document, so it is already gone.
+    await mongoose.connection
+      .collection(CHUNKS_COLLECTION)
+      .deleteMany({ documentId: deleted._id, userId: deleted.userId });
+
+    if (deleted.storageKey) {
+      const cleanup = {
+        userId,
+        documentId: deleted._id.toString(),
+        storageKey: deleted.storageKey,
+      };
+      try {
+        await deps.enqueueStorageCleanup(cleanup);
+      } catch (err) {
+        // Queue unavailable: try once inline so the file isn't silently orphaned.
+        req.log.warn(
+          { err, documentId: cleanup.documentId },
+          "Cleanup enqueue failed; deleting inline",
+        );
+        await deps.storage.delete(cleanup.storageKey).catch((deleteErr: unknown) => {
+          req.log.error(
+            { err: deleteErr, documentId: cleanup.documentId, storageKey: cleanup.storageKey },
+            "Could not delete stored file; it is orphaned",
+          );
+        });
+      }
+    }
+    res.status(204).end();
   });
 
   return router;

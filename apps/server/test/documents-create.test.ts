@@ -66,7 +66,11 @@ type App = ReturnType<typeof buildTestApp>;
 function appWith(overrides: { maxUploadMb?: number; enqueue?: EnqueueIngestion } = {}) {
   return buildTestApp({
     env: { MAX_UPLOAD_MB: overrides.maxUploadMb ?? 25 },
-    documents: { storage, enqueue: overrides.enqueue ?? createIngestionEnqueuer(queue) },
+    documents: {
+      storage,
+      enqueue: overrides.enqueue ?? createIngestionEnqueuer(queue),
+      enqueueStorageCleanup: () => Promise.resolve(),
+    },
   });
 }
 
