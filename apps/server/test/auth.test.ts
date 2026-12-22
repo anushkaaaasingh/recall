@@ -9,6 +9,7 @@ import { User } from "../src/modules/auth/user.model";
 import { pino } from "pino";
 import { buildTestApp, TEST_ORIGIN } from "./helpers/app";
 import { startTestMongo } from "./helpers/mongo";
+import { connectTestRedis, deleteKeys } from "./helpers/redis";
 
 let mongo: Awaited<ReturnType<typeof startTestMongo>>;
 
@@ -272,6 +273,29 @@ describe("rate limiting", () => {
     expect(limited.status).toBe(429);
     expect(limited.body.error.code).toBe("RATE_LIMITED");
     expect(limited.headers["retry-after"]).toBeDefined();
+  });
+});
+
+describe("rate limiting across API instances", () => {
+  it("shares counters through Redis so limits hold with several processes", async () => {
+    const redis = await connectTestRedis();
+    const prefixKeys = "recall:rl:auth:";
+    await deleteKeys(redis, prefixKeys);
+    try {
+      const env = { AUTH_RATE_LIMIT_MAX: 2 };
+      const first = buildTestApp({ env, redis });
+      const second = buildTestApp({ env, redis });
+      const attempt = (app: App) =>
+        post(app, "/api/auth/login").send({ email: ada.email, password: "wrong-password" });
+
+      expect((await attempt(first)).status).toBe(401);
+      expect((await attempt(second)).status).toBe(401);
+      expect((await attempt(first)).status).toBe(429);
+      expect((await attempt(second)).status).toBe(429);
+    } finally {
+      await deleteKeys(redis, prefixKeys);
+      await redis.quit();
+    }
   });
 });
 

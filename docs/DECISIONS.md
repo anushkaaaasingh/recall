@@ -74,3 +74,15 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Title sort** is case-insensitive via the `{ locale: "en", strength: 2 }` collation, which is also on the index.
 - **Public mappers** are allow-lists, so `userId`, `storageKey` and `activeVersion` never reach clients. The strict shared response schemas catch any new field that isn't mapped deliberately.
 - **`packages/shared` adds the DOM lib** for the `URL` global, which exists in both browsers and Node.
+
+## 2026-12-21 — Task 2.2 queue and worker
+
+- **BullMQ 6.9 + ioredis 6.2.** One `ingestion` queue. Jobs carry only `{ documentId, userId, version }`, validated by Zod both when enqueued and when processed.
+- **Job id `<documentId>-v<version>`:** repeat enqueues of the same content version collapse into one job. BullMQ forbids `:` in custom ids, hence the `-v` separator. 5 attempts with exponential backoff from 5 s. Completed jobs are kept 24 h (max 1,000) and failed ones 7 days.
+- **Worker safety:** the document is loaded with `{ _id, userId }`, so a job naming the wrong owner does nothing. Stale versions and non-queued documents are skipped. The write is conditional on `{ activeVersion, status: "queued" }`, so a concurrent edit or delete wins. Malformed payloads throw `UnrecoverableError` and are not retried.
+- **Honest Week 2 stage (D15):** the processor sets `processingStage: "awaiting-extraction"` and leaves `status: "queued"`.
+- **Separate env schemas:** the worker validates only `NODE_ENV`, `MONGODB_URI`, `REDIS_URL`, `LOG_LEVEL` and `WORKER_CONCURRENCY` (1–16, default 2). The API's schema adds its HTTP and auth settings, and both now require `REDIS_URL`.
+- **Rate limits on Redis** (`rate-limit-redis`, key prefix `recall:rl:<name>:`), so limits hold across API instances. Tests without Redis still use the in-memory store.
+- **`/api/ready`** now requires both MongoDB and Redis. The API still starts when Redis is down (ioredis reconnects), but it reports `503` until Redis is back.
+- **Redis connection errors are logged by message only**, never with the URL, which can contain a password.
+- **Tests use a real Redis** (local Docker or the CI service container) rather than a mock, because BullMQ's behaviour is what's under test.

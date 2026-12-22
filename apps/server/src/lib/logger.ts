@@ -20,11 +20,12 @@ export const REDACT_PATHS = [
 export function createLogger(
   env: Pick<Env, "LOG_LEVEL" | "NODE_ENV">,
   destination?: DestinationStream,
+  service = "recall-api",
 ): Logger {
   const options = {
     level: env.LOG_LEVEL,
     redact: { paths: REDACT_PATHS, censor: "[redacted]" },
-    base: { service: "recall-api" },
+    base: { service },
   };
   return destination ? pino(options, destination) : pino(options);
 }

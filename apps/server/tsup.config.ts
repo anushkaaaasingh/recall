@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/api.ts"],
+  entry: ["src/api.ts", "src/worker.ts"],
   format: ["esm"],
   platform: "node",
   target: "node22",

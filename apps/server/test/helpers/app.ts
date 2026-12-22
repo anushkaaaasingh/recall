@@ -21,5 +21,6 @@ export function buildTestApp(overrides: Overrides = {}) {
     checkReadiness: () => Promise.resolve(true),
     ...(overrides.logger ? { logger: overrides.logger } : {}),
     ...(overrides.checkReadiness ? { checkReadiness: overrides.checkReadiness } : {}),
+    ...(overrides.redis ? { redis: overrides.redis } : {}),
   });
 }
