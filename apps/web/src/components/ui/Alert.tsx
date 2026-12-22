@@ -11,3 +11,24 @@ export function ErrorAlert({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** A polite confirmation, e.g. after saving. */
+export function SuccessAlert({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="status"
+      className="rounded-md border border-success/30 bg-success-soft px-4 py-3 text-sm text-success"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Neutral information that isn't an error. */
+export function InfoNote({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink-muted">
+      {children}
+    </div>
+  );
+}

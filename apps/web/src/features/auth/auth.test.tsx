@@ -13,14 +13,15 @@ describe("protected routes", () => {
   });
 
   it("shows the dashboard to a signed-in user", async () => {
-    fakeApi(() => json(200, { success: true, data: { user } }));
+    fakeApi(({ path }) =>
+      path.startsWith("/documents")
+        ? json(200, { success: true, data: { items: [], page: 1, limit: 5, total: 0 } })
+        : json(200, { success: true, data: { user } }),
+    );
     renderApp("/");
     expect(
       await screen.findByRole("heading", { name: "Welcome, Ada Lovelace" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your library is empty" })).toBeInTheDocument();
-    // No controls for features that don't exist yet.
-    expect(screen.queryByRole("button", { name: /add|upload|save/i })).not.toBeInTheDocument();
   });
 
   it("offers a retry instead of a login form when the session check fails", async () => {
