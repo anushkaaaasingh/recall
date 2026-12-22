@@ -26,6 +26,7 @@ export function AppShell() {
               {[
                 { to: "/", label: "Dashboard", end: true },
                 { to: "/library", label: "Library", end: false },
+                { to: "/collections", label: "Collections", end: false },
               ].map((item) => (
                 <NavLink
                   key={item.to}
