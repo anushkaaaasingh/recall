@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.4 merged; Task 2.5 (library read/update/delete) in PR #11
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.5 merged; Task 2.6 (collections) in PR #12
 - **Last updated:** 2026-12-22
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,45 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.6: collections
+
+**Goal:**
+
+- Collections CRUD from `PHASE2_PLAN.md` §2.6.
+
+**Implemented:**
+
+- `POST/GET/GET:id/PATCH/DELETE /api/collections`. Names are unique per user ignoring case (409). `documentCount` covers the caller's documents only. Deleting a collection removes membership, never documents. There's a 500-per-user cap.
+
+**Files changed:**
+
+- New: `apps/server/src/modules/collections/collection.routes.ts`, `apps/server/test/collections.test.ts`
+- Changed: `apps/server/src/app.ts`, `packages/shared/src/schemas/collections.ts` (`COLLECTIONS_PER_USER_MAX`, `CollectionWithCount`)
+- Docs: `API_SPEC.md` §4.1, `DECISIONS.md`, `PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 29, server 198: 287/287 passed
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+```
+
+**Tests / checks:**
+
+- 20 new tests: create with normalisation, duplicate names ignoring case (409) while another user can reuse a name, 5 invalid bodies, the per-user cap, 401/403, a name-sorted list with per-user counts and no foreign items, empty list, detail count, an identical 404 for foreign, missing and malformed ids, rename and clearing fields, case-only rename allowed vs a clash (409), empty and unknown updates, foreign PATCH (404, unchanged), delete keeping documents while pulling membership, foreign DELETE (404, nothing changed), foreign Origin.
+
+**Known issues:**
+
+- See DECISIONS (2026-12-22, Task 2.6) on the non-transactional delete.
+
+**Next exact task:**
+
+- Task 2.7, library UI: library page (list, filters, search, sort, pagination, status badges with the honest "waiting for processing" text), add-item dialog (note, URL, PDF upload with progress and errors), document detail and edit, delete confirmation, collections management. Loading, empty, error and success states, plus component tests.
 
 ### 2026-12-22 — Task 2.5: list, view, edit and delete items
 

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const COLLECTION_NAME_MAX_LENGTH = 80;
 export const COLLECTION_DESCRIPTION_MAX_LENGTH = 500;
+/** Keeps the unpaginated collection list bounded. */
+export const COLLECTIONS_PER_USER_MAX = 500;
 
 const nameSchema = z
   .string({ error: "Name is required." })
@@ -51,3 +53,9 @@ export const collectionSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 export type PublicCollection = z.infer<typeof collectionSchema>;
+
+/** A collection plus how many of the user's documents are in it (list and detail responses). */
+export const collectionWithCountSchema = collectionSchema.extend({
+  documentCount: z.number().int().nonnegative(),
+});
+export type CollectionWithCount = z.infer<typeof collectionWithCountSchema>;

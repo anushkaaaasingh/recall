@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { originCheck } from "./middleware/originCheck";
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter, type AuthEnv } from "./modules/auth/auth.routes";
+import { collectionsRouter } from "./modules/collections/collection.routes";
 import {
   documentsRouter,
   type DocumentsDeps,
@@ -53,6 +54,7 @@ export function createApp({ env, logger, checkReadiness, redis, documents }: App
   api.use(healthRouter(checkReadiness));
   api.use("/auth", authRouter(env, redis));
   api.use("/documents", documentsRouter(env, documents));
+  api.use("/collections", collectionsRouter());
   app.use("/api", api);
 
   app.use(notFoundHandler);
