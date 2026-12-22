@@ -37,6 +37,7 @@ export function buildTestApp(overrides: Overrides = {}) {
       storage: tempStorage().storage,
       // Tests that need the real queue pass their own; others don't enqueue anything.
       enqueue: () => Promise.resolve(),
+      enqueueStorageCleanup: () => Promise.resolve(),
     },
   });
 }

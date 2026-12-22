@@ -4,6 +4,12 @@ import { connectMongo, disconnectMongo } from "./db/mongo";
 import { createLogger } from "./lib/logger";
 import { INGESTION_QUEUE, type IngestionJobData } from "./queue/ingestion";
 import { createRedis } from "./queue/redis";
+import {
+  createStorageCleanupProcessor,
+  STORAGE_CLEANUP_QUEUE,
+  type StorageCleanupJobData,
+} from "./queue/storageCleanup";
+import { createStorage } from "./storage";
 import { createIngestionProcessor, type IngestionResult } from "./worker/ingestionProcessor";
 
 const SHUTDOWN_TIMEOUT_MS = 30_000;
@@ -21,6 +27,27 @@ async function main(): Promise<void> {
     { connection, concurrency: env.WORKER_CONCURRENCY },
   );
 
+  const storage = createStorage(env);
+  const cleanupWorker = new Worker<StorageCleanupJobData>(
+    STORAGE_CLEANUP_QUEUE,
+    createStorageCleanupProcessor(storage, logger),
+    { connection, concurrency: 2 },
+  );
+  cleanupWorker.on("failed", (job, err) => {
+    logger.error(
+      {
+        jobId: job?.id,
+        documentId: job?.data.documentId,
+        attemptsMade: job?.attemptsMade,
+        error: err.message,
+      },
+      "Storage cleanup job failed",
+    );
+  });
+  cleanupWorker.on("error", (err) => {
+    logger.error({ error: err.message }, "Storage cleanup worker error");
+  });
+
   worker.on("failed", (job, err) => {
     logger.error(
       {
@@ -35,7 +62,7 @@ async function main(): Promise<void> {
   worker.on("error", (err) => {
     logger.error({ error: err.message }, "Worker error");
   });
-  await worker.waitUntilReady();
+  await Promise.all([worker.waitUntilReady(), cleanupWorker.waitUntilReady()]);
   logger.info({ queue: INGESTION_QUEUE, concurrency: env.WORKER_CONCURRENCY }, "Worker started");
 
   let shuttingDown = false;
@@ -49,8 +76,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     // close() waits for in-flight jobs to finish before resolving.
-    worker
-      .close()
+    Promise.all([worker.close(), cleanupWorker.close()])
       .then(() => connection.quit())
       .then(() => disconnectMongo())
       .then(() => {
