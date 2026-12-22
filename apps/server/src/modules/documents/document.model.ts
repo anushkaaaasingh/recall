@@ -22,6 +22,12 @@ const documentSchema = new Schema(
     type: { type: String, enum: DOCUMENT_TYPES, required: true },
     status: { type: String, enum: DOCUMENT_STATUSES, required: true, default: "queued" },
     title: { type: String, required: true, trim: true },
+    /**
+     * True when the server chose the title (a PDF's file name, or a URL) because
+     * the user gave none. Extraction (Week 3) may then replace it with the real
+     * title; a title the user typed is never overwritten.
+     */
+    autoTitle: { type: Boolean, required: true, default: false },
     description: { type: String },
 
     // Source, by type. Only server code sets these.

@@ -94,3 +94,13 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Size limits are enforced while streaming** (a counting transform), so oversized uploads are never fully buffered or stored. Failures leave nothing behind: the local adapter writes to a `.partial` file and renames it on success; the S3 adapter aborts multipart uploads (`leavePartsOnError: false`) and deletes any single-part object.
 - **Local files are created `0600`**, readable only by the app's user.
 - **S3 tests run against `motoserver/moto`**, a real S3-compatible HTTP server (MinIO no longer publishes community images). It's a Docker Compose service locally and a service container in CI. Behaviour specific to R2 still needs a check against a real bucket at deployment.
+
+## 2026-12-22 — Task 2.4 create endpoints
+
+- **Upload streaming (D13 implemented):** `busboy` streams the single `file` part through a `%PDF-` signature check straight into storage, which enforces `MAX_UPLOAD_MB`. Field order doesn't matter: text fields are validated after the file is stored, and the file is deleted if they (or the collection check, or the database write) fail. A `Content-Length` far over the limit is refused before reading, with `Connection: close`.
+- **Authentication runs before the body is read**, so anonymous requests never reach storage.
+- **Enqueue deadline (5 s):** the API shares a Redis client configured to retry forever (BullMQ requires it for workers), so a plain `queue.add` would hang during an outage. After the deadline the document is marked `failed` / `QUEUE_UNAVAILABLE`. If Redis later delivers the job anyway, the worker skips it because the document is no longer `queued`.
+- **Duplicate URL (D14):** the unique index decides, so concurrent saves can't both succeed. The 409 carries `error.details.existingDocumentId`; `details` is a new optional string map on error bodies.
+- **Server-chosen titles are flagged** (`autoTitle`) so Week 3 extraction can replace them, but never a title the user typed.
+- **Foreign collection ids** are rejected exactly like missing ones (400 on `collectionIds`), so responses never reveal other users' data.
+- **Not added (yet):** a per-user rate limit on create/upload. Recorded as a known issue; to revisit with the Week 5 hardening pass.
