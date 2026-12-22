@@ -113,3 +113,9 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Editing note text bumps `activeVersion`** and re-queues processing (PHASE1_PLAN gap 4). The ingestion worker already skips jobs for older versions.
 - **`q` searches metadata with an escaped, case-insensitive regex.** Fine at MVP scale; content search is the `/search` work in Week 4.
 - **New CI step `scripts/check-server-dist.sh`:** it loads the built `dist/api.js` and `dist/worker.js` under plain Node. A named import of `connection` from mongoose passed every Vitest test but crashed the built API (mongoose is CommonJS). A manual smoke run caught it, and this check now catches that kind of bug in CI.
+
+## 2026-12-22 — Task 2.6 collections
+
+- **No collection pagination, with a cap of 500 per user.** That keeps the list (used by pickers and the sidebar) a single bounded request.
+- **`documentCount` is computed per request** with an aggregation over the user's documents, using the `{ userId, collectionIds }` index. It isn't stored, so it can't drift.
+- **Delete order:** the collection is deleted first, then removed from the user's documents with `$pull`. If the second step failed, a document could briefly keep an id that no longer exists. That id matches no collection and is rejected if sent back on PATCH. A transaction would need a replica set in every environment, which the in-memory test server isn't. Revisit if this shows up in practice.
