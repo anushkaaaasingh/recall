@@ -86,3 +86,11 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **`/api/ready`** now requires both MongoDB and Redis. The API still starts when Redis is down (ioredis reconnects), but it reports `503` until Redis is back.
 - **Redis connection errors are logged by message only**, never with the URL, which can contain a password.
 - **Tests use a real Redis** (local Docker or the CI service container) rather than a mock, because BullMQ's behaviour is what's under test.
+
+## 2026-12-22 — Task 2.3 storage
+
+- **`StorageProvider` interface** (`put`, `getStream`, `delete`, `exists`) with two adapters: `LocalDiskStorage` for development and tests, and `S3Storage` for any S3-compatible service (Cloudflare R2 in production, D10). `STORAGE_DRIVER` selects one, and env validation requires `s3` in production (hosted disks are ephemeral) plus all four S3 settings whenever it is used.
+- **Keys are generated, never user-supplied:** `users/<userId>/<uuid v4>.pdf`. Every operation re-validates the key against a strict pattern, and the local adapter also proves the resolved path stays inside its root. Path traversal is rejected in both layers.
+- **Size limits are enforced while streaming** (a counting transform), so oversized uploads are never fully buffered or stored. Failures leave nothing behind: the local adapter writes to a `.partial` file and renames it on success; the S3 adapter aborts multipart uploads (`leavePartsOnError: false`) and deletes any single-part object.
+- **Local files are created `0600`**, readable only by the app's user.
+- **S3 tests run against `motoserver/moto`**, a real S3-compatible HTTP server (MinIO no longer publishes community images). It's a Docker Compose service locally and a service container in CI. Behaviour specific to R2 still needs a check against a real bucket at deployment.

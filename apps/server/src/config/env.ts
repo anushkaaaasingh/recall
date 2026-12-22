@@ -42,13 +42,63 @@ const mongoUriSchema = z
   .string()
   .regex(/^mongodb(\+srv)?:\/\/.+/, "Must be a mongodb:// or mongodb+srv:// connection string.");
 
+const optionalString = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? undefined : value))
+  .optional();
+
 /** Settings every process (API and worker) needs. */
 const baseEnvShape = {
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   MONGODB_URI: mongoUriSchema,
   REDIS_URL: redisUrlSchema,
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+  // Private file storage (decision D10).
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_LOCAL_DIR: z.string().trim().min(1).default(".data/uploads"),
+  S3_ENDPOINT: optionalString.pipe(z.url({ protocol: /^https?$/ }).optional()),
+  S3_REGION: z.string().trim().min(1).default("auto"),
+  S3_BUCKET: optionalString,
+  S3_ACCESS_KEY_ID: optionalString,
+  S3_SECRET_ACCESS_KEY: optionalString,
+  S3_FORCE_PATH_STYLE: z.stringbool().default(false),
 };
+
+type StorageEnv = {
+  NODE_ENV: string;
+  STORAGE_DRIVER: "local" | "s3";
+  S3_ENDPOINT?: string | undefined;
+  S3_BUCKET?: string | undefined;
+  S3_ACCESS_KEY_ID?: string | undefined;
+  S3_SECRET_ACCESS_KEY?: string | undefined;
+};
+
+function refineStorage(env: StorageEnv, ctx: z.RefinementCtx): void {
+  if (env.NODE_ENV === "production" && env.STORAGE_DRIVER !== "s3") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["STORAGE_DRIVER"],
+      message: 'Must be "s3" in production (local disk is ephemeral on hosted services).',
+    });
+  }
+  if (env.STORAGE_DRIVER === "s3") {
+    for (const key of [
+      "S3_ENDPOINT",
+      "S3_BUCKET",
+      "S3_ACCESS_KEY_ID",
+      "S3_SECRET_ACCESS_KEY",
+    ] as const) {
+      if (!env[key]) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: 'Required when STORAGE_DRIVER is "s3".',
+        });
+      }
+    }
+  }
+}
 
 export const envSchema = z
   .object({
@@ -60,8 +110,10 @@ export const envSchema = z
     COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
     AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
   })
   .superRefine((env, ctx) => {
+    refineStorage(env, ctx);
     if (env.NODE_ENV === "production" && env.CLIENT_ORIGIN.some((o) => !o.startsWith("https://"))) {
       ctx.addIssue({
         code: "custom",
@@ -78,10 +130,12 @@ export const envSchema = z
     }
   });
 
-export const workerEnvSchema = z.object({
-  ...baseEnvShape,
-  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
-});
+export const workerEnvSchema = z
+  .object({
+    ...baseEnvShape,
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+  })
+  .superRefine(refineStorage);
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 
