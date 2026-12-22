@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.3 merged; Task 2.4 (create endpoints) in PR #10
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.4 merged; Task 2.5 (library read/update/delete) in PR #11
 - **Last updated:** 2026-12-22
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,58 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.5: list, view, edit and delete items
+
+**Goal:**
+
+- The library endpoints from `PHASE2_PLAN.md` §2.5, isolated per user.
+
+**Implemented:**
+
+- `GET /api/documents`: type, status, tag and collection filters, escaped metadata search `q`, case-insensitive title sort, stable pagination with `total`.
+- `GET /api/documents/:id`: includes note text.
+- `PATCH /api/documents/:id`: metadata edits. New note text bumps `activeVersion`, resets status to `queued` and re-enqueues. A typed title clears `autoTitle`.
+- `DELETE /api/documents/:id`: removes the document and its chunks, and queues a `storage-cleanup` job, with an inline delete if the queue is down.
+- The worker now also runs the storage-cleanup queue.
+- New CI step that loads the built server entrypoints under plain Node.
+
+**Files changed:**
+
+- New: `apps/server/src/queue/storageCleanup.ts`, `apps/server/test/documents-library.test.ts`, `scripts/check-server-dist.sh`
+- Changed: `apps/server/src/modules/documents/{document.routes,document.service}.ts`, `apps/server/src/{api,worker}.ts`, `apps/server/test/{helpers/app,documents-create.test}.ts`, `.github/workflows/ci.yml`
+- Docs: `API_SPEC.md` §3.2, `DECISIONS.md`, `PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # Redis :6379 and moto :9000; shared 60, web 29, server 178: 267/267 passed
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+```
+
+Manual smoke test of the built API and worker against Atlas Local and Redis: upload → listed with `type=pdf` → `DELETE` 204 → the worker logged "Deleted stored file…" and the file was gone from disk. The first smoke run crashed on startup (`connection` isn't a named ESM export of mongoose), although all tests had passed. It's fixed, and the new CI step now guards against it.
+
+**Tests / checks:**
+
+- 29 new tests:
+  - List: empty state, isolation, newest-first, no note text, pagination without gaps or repeats, every filter, a foreign collection matching nothing, literal regex characters, case-insensitive title sort, 6 invalid queries, 401.
+  - Detail: note text, and an identical 404 for foreign, missing and malformed ids.
+  - Patch: metadata only (no re-queue), clearing the description, `autoTitle` cleared by a typed title, new text → version 1 + a new job, unchanged text → no bump, rejected bodies, a foreign collection, a foreign document (404, unchanged), foreign Origin.
+  - Delete: chunks scoped to the document, a cleanup job then the processor removing the file, inline fallback, a foreign document (404, nothing deleted), foreign Origin.
+  - Cleanup processor: refuses another user's key and malformed payloads; idempotent.
+
+**Known issues:**
+
+- Still no per-user rate limit on writes (Week 5).
+- `q` is a regex scan over the user's documents; fine for an MVP library, revisit if lists get large.
+
+**Next exact task:**
+
+- Task 2.6, collections: `POST/GET/GET:id/PATCH/DELETE /api/collections`, names unique per user ignoring case (409), deleting a collection removes membership only, and isolation tests.
 
 ### 2026-12-22 — Task 2.4: add notes, links and PDFs
 

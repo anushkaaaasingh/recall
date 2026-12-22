@@ -91,3 +91,26 @@ export function titleFromFilename(filename: string, maxLength: number): string {
     .trim();
   return title === "" ? "Untitled PDF" : title;
 }
+
+/** Week 3 adds the Chunk model; until then this is the collection it will use. */
+export const CHUNKS_COLLECTION = "chunks";
+
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Looks up a document by id for its owner. Malformed, missing and foreign ids all give 404. */
+export async function findOwnedDocument(
+  userId: string,
+  id: string,
+  { withNoteText = false } = {},
+): Promise<DocumentRecord> {
+  if (!Types.ObjectId.isValid(id) || !/^[a-f0-9]{24}$/i.test(id)) throw documentNotFound();
+  const query = DocumentModel.findOne({ _id: id, userId });
+  if (withNoteText) query.select("+noteText");
+  const doc = await query.lean<DocumentRecord>();
+  if (!doc) throw documentNotFound();
+  return doc;
+}
+
+export const documentNotFound = () => new AppError(404, "NOT_FOUND", "Document not found.");
