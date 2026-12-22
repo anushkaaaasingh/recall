@@ -5,6 +5,7 @@ Database: MongoDB with Mongoose. All user-owned records must include `userId` an
 > **Implemented differences (2026-12-21, Task 2.1).** See `docs/DECISIONS.md`.
 >
 > - `Document` has no `extractedText` (16 MB limit, list size). Notes keep their body in `noteText` (≤ 100,000 chars, excluded from queries by default). Extracted PDF/URL text lives in chunks from Week 3.
+> - `Document.autoTitle` (boolean, default `false`) is `true` when the server chose the title because the user gave none (a PDF's file name, or the URL itself). Week 3 extraction may replace such a title with the real one; a title the user typed is never overwritten. Not exposed by the API.
 > - `Document.activeVersion` (starts at 0) versions processed content. Chunks will carry `ingestVersion`, and their unique index becomes `{ documentId, ingestVersion, chunkIndex }`.
 > - `processingError` is `{ code, message }` (safe message only), not a bare string.
 > - Extra indexes: `{ userId, updatedAt }`, `{ userId, tags }`, `{ userId, collectionIds }`, `{ userId, title }` with case-insensitive collation, and a unique partial `{ userId, sourceUrl }` for `type: "url"` (D14).

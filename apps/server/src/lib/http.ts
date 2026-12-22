@@ -16,6 +16,7 @@ export function sendError(res: Response, error: AppError): void {
       code: error.code,
       message: error.message,
       ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
+      ...(error.details ? { details: error.details } : {}),
     },
   };
   res.status(error.status).json(body);

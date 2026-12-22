@@ -42,3 +42,39 @@ export async function enqueueIngestion(queue: IngestionQueue, data: IngestionJob
   const parsed = ingestionJobSchema.parse(data);
   return queue.add(INGESTION_JOB, parsed, { jobId: ingestionJobId(parsed) });
 }
+
+/** What the API needs from the queue. Injected so tests can simulate an outage. */
+export type EnqueueIngestion = (data: IngestionJobData) => Promise<void>;
+
+export const ENQUEUE_TIMEOUT_MS = 5_000;
+
+export class EnqueueTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Timed out after ${String(timeoutMs)} ms adding the ingestion job`);
+    this.name = "EnqueueTimeoutError";
+  }
+}
+
+/**
+ * Wraps `enqueueIngestion` with a deadline. The shared Redis client retries
+ * forever while Redis is down (BullMQ needs that for workers), so without a
+ * deadline an API request would hang instead of reporting the outage.
+ */
+export function createIngestionEnqueuer(
+  queue: IngestionQueue,
+  timeoutMs = ENQUEUE_TIMEOUT_MS,
+): EnqueueIngestion {
+  return async (data) => {
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new EnqueueTimeoutError(timeoutMs));
+      }, timeoutMs);
+    });
+    try {
+      await Promise.race([enqueueIngestion(queue, data), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
