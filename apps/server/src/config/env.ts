@@ -34,18 +34,27 @@ const originsSchema = z
       .min(1, "At least one origin is required."),
   );
 
+const redisUrlSchema = z
+  .string()
+  .regex(/^rediss?:\/\/.+/, "Must be a redis:// or rediss:// connection string.");
+
+const mongoUriSchema = z
+  .string()
+  .regex(/^mongodb(\+srv)?:\/\/.+/, "Must be a mongodb:// or mongodb+srv:// connection string.");
+
+/** Settings every process (API and worker) needs. */
+const baseEnvShape = {
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  MONGODB_URI: mongoUriSchema,
+  REDIS_URL: redisUrlSchema,
+  LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+};
+
 export const envSchema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    ...baseEnvShape,
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     CLIENT_ORIGIN: originsSchema,
-    MONGODB_URI: z
-      .string()
-      .regex(
-        /^mongodb(\+srv)?:\/\/.+/,
-        "Must be a mongodb:// or mongodb+srv:// connection string.",
-      ),
-    LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     TRUST_PROXY: trustProxySchema.default(false),
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     COOKIE_SECURE: z.stringbool().default(true),
@@ -69,6 +78,13 @@ export const envSchema = z
     }
   });
 
+export const workerEnvSchema = z.object({
+  ...baseEnvShape,
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+});
+
+export type WorkerEnv = z.infer<typeof workerEnvSchema>;
+
 export type Env = z.infer<typeof envSchema>;
 
 export class EnvValidationError extends Error {
@@ -83,7 +99,15 @@ export class EnvValidationError extends Error {
  * and the rule that failed, never the value, so secrets can't leak into logs.
  */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  return parseEnv(envSchema, source);
+}
+
+export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
+  return parseEnv(workerEnvSchema, source);
+}
+
+function parseEnv<S extends z.ZodType>(schema: S, source: NodeJS.ProcessEnv): z.output<S> {
+  const result = schema.safeParse(source);
   if (!result.success) {
     throw new EnvValidationError(
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
