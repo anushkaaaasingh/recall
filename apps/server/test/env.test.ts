@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { EnvValidationError, loadEnv, loadWorkerEnv } from "../src/config/env";
 
+/** Production requires S3 storage; these complete it so other rules can be tested alone. */
+const prodStorage = {
+  STORAGE_DRIVER: "s3",
+  S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+  S3_BUCKET: "recall",
+  S3_ACCESS_KEY_ID: "id",
+  S3_SECRET_ACCESS_KEY: "secret",
+};
+
 const base = {
   CLIENT_ORIGIN: "http://localhost:5173",
   MONGODB_URI: "mongodb://localhost:27017/recall",
@@ -31,6 +40,11 @@ describe("loadEnv", () => {
       COOKIE_SECURE: true,
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MINUTES: 15,
+      MAX_UPLOAD_MB: 25,
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: ".data/uploads",
+      S3_REGION: "auto",
+      S3_FORCE_PATH_STYLE: false,
     });
   });
 
@@ -68,6 +82,7 @@ describe("loadEnv", () => {
   it("requires secure cookies in production", () => {
     const problems = problemsFor({
       ...base,
+      ...prodStorage,
       NODE_ENV: "production",
       CLIENT_ORIGIN: "https://recall.app",
       COOKIE_SECURE: "false",
@@ -76,8 +91,15 @@ describe("loadEnv", () => {
   });
 
   it("requires https origins in production", () => {
-    expect(problemsFor({ ...base, NODE_ENV: "production" })[0]).toMatch(/https in production/);
-    const env = loadEnv({ ...base, NODE_ENV: "production", CLIENT_ORIGIN: "https://recall.app" });
+    expect(problemsFor({ ...base, ...prodStorage, NODE_ENV: "production" })[0]).toMatch(
+      /https in production/,
+    );
+    const env = loadEnv({
+      ...base,
+      ...prodStorage,
+      NODE_ENV: "production",
+      CLIENT_ORIGIN: "https://recall.app",
+    });
     expect(env.NODE_ENV).toBe("production");
   });
 
@@ -109,6 +131,10 @@ describe("loadWorkerEnv", () => {
       REDIS_URL: "rediss://cache:6380",
       LOG_LEVEL: "info",
       WORKER_CONCURRENCY: 2,
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: ".data/uploads",
+      S3_REGION: "auto",
+      S3_FORCE_PATH_STYLE: false,
     });
   });
 

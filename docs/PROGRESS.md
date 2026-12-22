@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Task 2.1 merged; Task 2.2 (queue + worker) in PR #8
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.2 merged; Task 2.3 (storage) in PR #9
 - **Last updated:** 2026-12-19
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,52 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.3: private file storage
+
+**Goal:**
+
+- A safe place to put uploaded PDFs, swappable between local disk (dev) and R2 (production).
+
+**Implemented:**
+
+- `src/storage/storage.ts`: `StorageProvider` interface, error types, `newObjectKey`, strict key pattern, streaming `ByteLimit`.
+- `src/storage/localDisk.ts`: atomic temp-and-rename writes, `0600` files, in-root path check, idempotent delete.
+- `src/storage/s3.ts`: streaming upload via `@aws-sdk/lib-storage`, abort and cleanup on failure, 404 mapped to not-found or `false`.
+- `src/storage/index.ts`: `createStorage(env)`.
+- Env: `STORAGE_DRIVER`, `STORAGE_LOCAL_DIR`, `S3_*`, and `MAX_UPLOAD_MB` (API), with validation (S3 required in production, every S3 setting required when used).
+- An S3-compatible test server (moto) in Docker Compose and CI.
+
+**Files changed:**
+
+- `apps/server/src/storage/{storage,localDisk,s3,index}.ts`, `apps/server/src/config/env.ts`
+- `apps/server/test/{storage.test.ts, env.test.ts}`, `apps/server/package.json` (@aws-sdk/client-s3 and lib-storage 3.1195.0)
+- Root: `pnpm-lock.yaml`, `docker-compose.yml`, `.github/workflows/ci.yml`, `.env.example`, `README.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # with local Redis :6379 and moto :9000; shared 60, web 29, server 116: 205/205 passed
+# (A first run failed 1 Redis-dependent test because the dev container's redis-server had stopped;
+#  the helper's "Redis is not reachable…" message pointed straight at it. After restarting Redis everything passed.)
+```
+
+**Tests / checks:**
+
+- 32 new storage tests: a shared contract run against both adapters (round trip and size, over-limit leaves nothing, source failure leaves nothing, not-found, idempotent delete, 6 hostile keys refused by every operation); S3 multipart abort over the limit and a large in-limit upload; local `0600` permissions and no `.partial` leftovers; key generation; storage env rules.
+
+**Known issues:**
+
+- Not wired to any endpoint yet (Task 2.4 uses it for PDF upload).
+- R2-specific behaviour is verified at deployment; tests use an S3-compatible server.
+
+**Next exact task:**
+
+- Task 2.4, create endpoints: `POST /documents/notes`, `POST /documents/url` (409 on duplicate, D14), `POST /documents/upload` (busboy streaming, `%PDF-` magic bytes, size limit, cleanup on failure, D13). Each creates a `queued` document and enqueues ingestion; an enqueue failure marks the document `failed` with `QUEUE_UNAVAILABLE`.
 
 ### 2026-12-21 — Task 2.2: Redis, ingestion queue and worker
 
