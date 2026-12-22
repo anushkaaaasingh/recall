@@ -46,7 +46,7 @@ Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work loca
 ```bash
 pnpm install
 cp .env.example .env          # fill in values; never commit .env
-docker compose up -d          # MongoDB (Atlas Local) on :27017, Redis on :6379
+docker compose up -d          # MongoDB (Atlas Local) :27017, Redis :6379, S3 test server :9000
 ```
 
 ### Run the API
@@ -87,7 +87,7 @@ pnpm typecheck      # tsc --noEmit in every workspace package
 pnpm test           # Vitest in every workspace package
 ```
 
-Queue, worker and rate-limit tests need a running Redis (`docker compose up -d redis`, or set `TEST_REDIS_URL`). CI provides one as a service container.
+Queue, worker and rate-limit tests need a running Redis (`docker compose up -d redis`, or set `TEST_REDIS_URL`), and storage tests need the S3-compatible test server (`docker compose up -d s3`, or set `TEST_S3_ENDPOINT`). CI provides both as service containers.
 
 API integration tests start a throwaway MongoDB with `mongodb-memory-server`, which downloads a `mongod` binary on first run. If your network blocks that download, point it at a local binary:
 
