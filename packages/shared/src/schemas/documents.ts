@@ -114,6 +114,21 @@ export const createUrlDocumentSchema = z.strictObject({
 });
 export type CreateUrlDocumentInput = z.infer<typeof createUrlDocumentSchema>;
 
+/**
+ * Text fields sent alongside a PDF in multipart/form-data. `tags` and
+ * `collectionIds` are repeated form fields. The file itself goes in the `file`
+ * part; its size and type are checked by the server while it streams.
+ */
+export const uploadPdfFieldsSchema = z.strictObject({
+  /** Optional: defaults to the file name without ".pdf". */
+  title: titleSchema.optional(),
+  ...sharedCreateFields,
+});
+export type UploadPdfFields = z.infer<typeof uploadPdfFieldsSchema>;
+
+/** Form field names accepted by POST /documents/upload, besides the `file` part. */
+export const UPLOAD_FORM_FIELDS = ["title", "tags", "collectionIds"] as const;
+
 export const updateDocumentSchema = z
   .strictObject({
     title: titleSchema.optional(),
@@ -172,6 +187,9 @@ export const documentDetailSchema = documentSummarySchema.extend({
   noteText: z.string().optional(),
 });
 export type DocumentDetail = z.infer<typeof documentDetailSchema>;
+
+/** Response body (`data`) of the three create endpoints. */
+export type CreateDocumentResponse = { document: DocumentDetail };
 
 export function paginatedSchema<T extends z.ZodType>(item: T) {
   return z.strictObject({

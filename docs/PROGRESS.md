@@ -4,8 +4,8 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.2 merged; Task 2.3 (storage) in PR #9
-- **Last updated:** 2026-12-19
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.3 merged; Task 2.4 (create endpoints) in PR #10
+- **Last updated:** 2026-12-22
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
 
@@ -27,6 +27,53 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.4: add notes, links and PDFs
+
+**Goal:**
+
+- The three create endpoints from `PHASE2_PLAN.md` §2.4, each creating a queued document and enqueuing ingestion.
+
+**Implemented:**
+
+- `POST /api/documents/notes`, `POST /api/documents/url` (409 + `existingDocumentId` on duplicate, D14), `POST /api/documents/upload` (busboy streaming, `%PDF-` check, size limit, cleanup on every failure path, D13).
+- Owned-collection check shared by all three (a foreign id looks exactly like a missing one).
+- Enqueue with a 5 s deadline; on failure the document is marked `failed` / `QUEUE_UNAVAILABLE`.
+- `Document.autoTitle`, and an optional `details` map on error bodies.
+- The API process now builds storage and the ingestion queue, and closes the queue on shutdown.
+
+**Files changed:**
+
+- New: `apps/server/src/modules/documents/{document.routes,document.service,upload}.ts`, `apps/server/test/documents-create.test.ts`
+- Changed: `apps/server/src/{app,api}.ts`, `src/queue/ingestion.ts`, `src/lib/{errors,http}.ts`, `src/modules/documents/document.model.ts`, `test/helpers/app.ts`, `apps/server/package.json` (busboy 1.6.0, @types/busboy 1.5.5), `packages/shared/src/{types/api,schemas/documents}.ts`
+- Docs: `API_SPEC.md` §3.1, `DATABASE.md`, `DECISIONS.md`, `PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # Redis :6379 and moto :9000 running; shared 60, web 29, server 149: 238/238 passed
+pnpm build          # server and web build
+```
+
+Manual smoke test of the built processes against real MongoDB (Atlas Local) and Redis: signup → `curl -F file=@s.pdf` upload → 201 and the file landed under `users/<id>/<uuid>.pdf`; URL save → 201; the worker picked up both jobs and recorded `processingStage: awaiting-extraction`.
+
+**Tests / checks:**
+
+- 33 new tests: note/URL/PDF happy paths with the job actually in BullMQ; validation errors; 401 and foreign-Origin 403 (nothing stored); own vs foreign vs missing collections; queue rejection and a real unreachable-Redis timeout → `QUEUE_UNAVAILABLE`; URL normalisation, auto-title, per-user duplicate 409, bad schemes and credentials; upload exactly at the limit (201) and one byte over (413); declared-size precheck (413); disguised, wrong-extension, empty and too-short files (415); no file, two files, wrong part name, unknown field, repeated title, too many tags (400); and no orphaned file after a collection or database failure.
+
+**Known issues:**
+
+- No per-user rate limit on create/upload yet (Week 5 hardening).
+- Documents stay `queued` with `awaiting-extraction` until Week 3 (D15).
+- There's no retry for a `QUEUE_UNAVAILABLE` document yet; reprocessing arrives with Week 3.
+
+**Next exact task:**
+
+- Task 2.5, library read/update/delete: `GET /documents` (filters, sort, pagination), `GET /documents/:id`, `PATCH /documents/:id` (note text change bumps `activeVersion` and re-queues), `DELETE /documents/:id` with storage cleanup, and cross-user isolation tests on every route.
 
 ### 2026-12-22 — Task 2.3: private file storage
 

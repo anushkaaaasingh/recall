@@ -8,6 +8,8 @@ export type ApiErrorBody = {
   code: ErrorCode;
   message: string;
   fieldErrors?: FieldErrors;
+  /** Machine-readable extras for specific errors, e.g. `existingDocumentId` on a duplicate URL. */
+  details?: Record<string, string>;
 };
 
 export type ApiSuccess<T> = { success: true; data: T };
@@ -21,5 +23,6 @@ export const apiFailureSchema = z.object({
     code: z.enum(ERROR_CODES),
     message: z.string(),
     fieldErrors: z.record(z.string(), z.array(z.string())).optional(),
+    details: z.record(z.string(), z.string()).optional(),
   }),
 });
