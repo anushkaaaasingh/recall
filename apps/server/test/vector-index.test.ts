@@ -44,6 +44,7 @@ describe("vectorIndexDefinition", () => {
         { type: "filter", path: "userId" },
         { type: "filter", path: "documentId" },
         { type: "filter", path: "ingestVersion" },
+        { type: "filter", path: "live" },
         { type: "filter", path: "type" },
         { type: "filter", path: "tags" },
         { type: "filter", path: "collectionIds" },

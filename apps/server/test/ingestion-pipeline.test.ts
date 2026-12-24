@@ -19,6 +19,7 @@ import {
   getCorpusStats,
   recomputeCorpusStats,
 } from "../src/modules/chunks/corpusStats";
+import { repairLiveFlags } from "../src/modules/chunks/liveFlags";
 import { DocumentModel } from "../src/modules/documents/document.model";
 import type { IngestionJobData } from "../src/queue/ingestion";
 import type { StorageProvider } from "../src/storage";
@@ -314,6 +315,73 @@ describe("versions and races", () => {
     expect(v1.map((c) => c.ingestVersion)).toEqual([1]);
     expect(v1[0]?.text).toContain("vector databases");
     expect(v0.length).toBeGreaterThan(1);
+  });
+
+  it("keeps exactly one version live for search, handing over only at the swap", async () => {
+    const doc = await newNote();
+    await processorWith()(job(doc));
+    const liveVersions = async () => [
+      ...new Set(
+        (await ChunkModel.find({ documentId: doc._id, live: true }).lean()).map(
+          (c) => c.ingestVersion,
+        ),
+      ),
+    ];
+    expect(await liveVersions()).toEqual([0]);
+
+    const edited = await DocumentModel.findOneAndUpdate(
+      { _id: doc._id },
+      {
+        $set: { noteText: "New text about vector databases.", status: "queued" },
+        $inc: { activeVersion: 1 },
+      },
+      { returnDocument: "after" },
+    ).lean();
+    if (!edited) throw new Error("missing");
+    let liveDuring: number[] = [];
+    let notLiveDuring = 0;
+    await processorWith({
+      embeddings: embeddingsThat(async () => {
+        liveDuring = await liveVersions();
+        notLiveDuring = await ChunkModel.countDocuments({ documentId: doc._id, live: false });
+      }),
+    })(job(edited));
+    // While v1 was built, v0 stayed searchable and nothing of v1 was (it isn't written yet
+    // when embedding runs, so nothing is hidden either).
+    expect(liveDuring).toEqual([0]);
+    expect(notLiveDuring).toBe(0);
+    expect(await liveVersions()).toEqual([1]);
+    expect(await ChunkModel.countDocuments({ documentId: doc._id, live: false })).toBe(0);
+  });
+
+  it("repairs live flags from each document's indexed version", async () => {
+    const doc = await newNote();
+    await processorWith()(job(doc));
+    const count = await ChunkModel.countDocuments({ documentId: doc._id });
+    // Simulate chunks from before the flag existed, a stray old version, and an orphan.
+    await ChunkModel.collection.updateMany({ documentId: doc._id }, { $unset: { live: "" } });
+    await ChunkModel.collection.insertOne({
+      userId: alice,
+      documentId: doc._id,
+      ingestVersion: 9,
+      chunkIndex: 0,
+      live: true,
+    });
+    await ChunkModel.collection.insertOne({
+      userId: alice,
+      documentId: new Types.ObjectId(),
+      ingestVersion: 0,
+      chunkIndex: 0,
+      live: true,
+    });
+
+    const result = await repairLiveFlags();
+    expect(result.changed).toBe(count + 2);
+    expect(await ChunkModel.countDocuments({ live: true })).toBe(count);
+    expect(
+      await ChunkModel.countDocuments({ documentId: doc._id, ingestVersion: 0, live: true }),
+    ).toBe(count);
+    expect((await repairLiveFlags()).changed).toBe(0);
   });
 
   it("re-running a crashed job never duplicates chunks", async () => {

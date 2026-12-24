@@ -270,3 +270,11 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - D29 defer search history.
 
 **Task 4.1:** BM25 and top-K are pure functions with no database access. Retrieval (Task 4.3) supplies the candidates and statistics, so the ranking maths is unit-tested on its own.
+
+## 2026-12-24 — Task 4.3 keyword retrieval
+
+- **Live handover order:** first set the old version to `live: false`, then the new one to `live: true`. Doing it the other way round would briefly show the document twice and count it twice. The cost is a moment, measured in milliseconds, where the document has no live chunks. A failure between the steps throws, so BullMQ retries the job. The swap's condition still matches, so the retry finishes the handover.
+- **IDF and N always cover the user's whole live library**, even when filters are applied. Scores then don't change because a filter is on: the same passage scores the same whether or not you filter by tag, which a test checks.
+- **Tag filter means "has all of these tags"** (`$all`). Type filter means "any of these types". Collection filter is one collection. These match the API spec's example shape (`type: [...]`, `tags: [...]`, `collectionId`).
+- **Candidates are capped at 5,000 per query, and `capped: true` reports it.** Which candidates are kept past the cap follows index order, not relevance. That's acceptable for a personal library, and the cap is logged so we can see if it is ever hit (Task 4.5).
+- **`pnpm db:indexes` now uses `syncIndexes` for chunks**, to drop the replaced `{ userId, "terms.t" }` index. That only touches indexes on the chunks collection. Other models still use `createIndexes`.
