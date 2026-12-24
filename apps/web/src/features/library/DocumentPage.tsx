@@ -1,4 +1,4 @@
-import { updateDocumentSchema, type DocumentDetail } from "@recall/shared";
+import { canRetryProcessing, updateDocumentSchema, type DocumentDetail } from "@recall/shared";
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorAlert, InfoNote, SuccessAlert } from "../../components/ui/Alert";
@@ -9,9 +9,12 @@ import { ApiClientError } from "../../lib/api";
 import { useFormErrors } from "../auth/useFormErrors";
 import { useCollections, useDeleteDocument, useDocument, useUpdateDocument } from "./documentsApi";
 import { CollectionPicker, parseTags, selectedCollections, TagsField } from "./formFields";
+import { RetryProcessing } from "./RetryProcessing";
 import {
   formatBytes,
   formatDate,
+  indexedSummary,
+  isInProgress,
   PROCESSING_NOTICE,
   StatusBadge,
   statusDetail,
@@ -65,6 +68,7 @@ export function DocumentPage() {
 
 function DocumentView({ doc }: { doc: DocumentDetail }) {
   const detail = statusDetail(doc);
+  const indexed = indexedSummary(doc);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -89,13 +93,21 @@ function DocumentView({ doc }: { doc: DocumentDetail }) {
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : null}
-        {detail ? (
-          <p className={`text-sm ${doc.status === "failed" ? "text-danger" : "text-ink-muted"}`}>
-            {detail}
-          </p>
+        {doc.canonicalUrl && doc.canonicalUrl !== doc.sourceUrl ? (
+          <p className="break-all text-sm text-ink-muted">Canonical link: {doc.canonicalUrl}</p>
         ) : null}
+        {/* Announced as polling moves the item through its stages. */}
+        <div aria-live="polite" className="flex flex-col items-start gap-2">
+          {detail ? (
+            <p className={`text-sm ${doc.status === "failed" ? "text-danger" : "text-ink-muted"}`}>
+              {detail}
+            </p>
+          ) : null}
+          {indexed ? <p className="text-sm text-ink-muted">Indexed: {indexed}</p> : null}
+        </div>
+        {canRetryProcessing(doc) ? <RetryProcessing id={doc.id} title={doc.title} /> : null}
       </div>
-      {doc.status === "queued" ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
+      {isInProgress(doc) ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
       <DetailsForm doc={doc} />
       {doc.type === "note" ? <NoteTextForm doc={doc} /> : null}
       <DeleteSection doc={doc} />

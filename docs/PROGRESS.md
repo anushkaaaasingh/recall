@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.5 are merged (PRs #16–#20), and Task 3.6 is in review
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.5 are merged (PRs #16–#20), and Tasks 3.6 and 3.7 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,69 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.7: processing status in the UI
+
+**Goal:** the library shows real processing progress without a manual refresh, explains failures, and lets the user retry when that can help.
+
+**Done:**
+
+- **Polling:** `documentsApi.ts` polls every 3s (`PROCESSING_POLL_MS`), only while items are queued or processing. That covers the list, the detail page and the dashboard tiles.
+- **Status text:** `status.tsx` adds stage text for `processing` (extracting, chunking, embedding, indexing) and an `indexedSummary` line ("12 pages · 34 passages") for ready items, from server counts only. The notice now says statuses update by themselves.
+- **Retry:** new `RetryProcessing.tsx` and `useReprocessDocument`. Retry appears on failed rows in the list and on the detail page, and shows the server's error (for example, the rate limit).
+- **Retry rules:** `@recall/shared` adds `UNRETRYABLE_FAILURE_CODES` and `canRetryProcessing`. The API reprocess endpoint now refuses those failures with 409.
+- **Detail page:** shows the canonical link when it differs from the saved one. Status changes are announced through a polite live region.
+- **Header:** `AppShell` now wraps on narrow screens (it had an 8px overflow at 390px).
+
+**Tests:**
+
+- **`apps/web/src/features/library/processing.test.tsx` (9 new):**
+  - stage text and unknown-stage fallback;
+  - counts only for ready items;
+  - the detail page goes queued → extracting → embedding → ready on its own, then stops polling;
+  - the library doesn't poll when everything is finished, and does poll while something is processing;
+  - Retry sends one request and shows the item as queued;
+  - a refused retry shows the server's reason;
+  - no Retry for a password-protected PDF;
+  - Retry appears on list rows.
+- **Shared (+1):** `canRetryProcessing`.
+- **Server (+1):** the reprocess endpoint refuses unretryable failures. The existing reprocess tests now use a retryable code.
+
+**Browser check:** I ran the real API, worker (test embedding provider), web dev server, Atlas Local and Redis, with headless Chromium. I removed the temporary `.env` and database afterwards.
+
+- **Live update:** with the worker stopped, the upload showed Queued. After starting the worker, the row turned Ready in 3s without a page reload.
+- **Retry:** a password-protected PDF showed its reason and no Retry. An unreachable link failed after its 5 queue attempts (76s), the list updated by itself, and Retry moved it straight to "Reading the content…".
+- **Polling stops:** 0 document requests in 8s once everything had settled.
+- **Ready detail:** showed "Indexed: 12 pages · 1 passage".
+- **Mobile:** no horizontal overflow at 390px or 320px.
+- **Screenshots:** `13-library-queued`, `14-library-ready`, `15-library-failed-retry`, `16-document-failed-retry`, `17-document-ready` and `18-library-mobile`.
+
+**Changed files:**
+
+- `apps/web/src/{app/AppShell.tsx, features/library/{status.tsx, documentsApi.ts, DocumentPage.tsx, LibraryPage.tsx, RetryProcessing.tsx (new), processing.test.tsx (new)}}`
+- `packages/shared/src/schemas/{documents.ts, documents.test.ts}`
+- `apps/server/src/modules/documents/document.routes.ts`, `apps/server/test/documents-library.test.ts`
+- docs: `API_SPEC`, `DECISIONS`, `PHASE3_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # on top of Task 3.6: shared 61, web 67, server 373 = 501/501 passed
+```
+
+**Known issues:**
+
+- **Stacked branch:** this branch is built on Task 3.6, so merge PR #21 first.
+- **No live stage on the dashboard:** its recent list doesn't poll, but its Queued and Processing tiles do.
+
+**Next exact task:**
+
+- **Task 3.8:** Week 3 verification. That's a fresh clone, browser checks of the sample items, a real-site check, and a Voyage smoke test with the user's key. Then the Week 4 plan for approval.
 
 ### 2026-12-24 — Task 3.6: indexes, corpus stats and filter copies
 
