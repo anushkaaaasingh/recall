@@ -40,15 +40,16 @@ Validate email and password. Hash passwords. Set secure HTTP-only cookies and co
 
 ## 3. Documents
 
-| Method | Path                | Purpose                          |
-| ------ | ------------------- | -------------------------------- |
-| POST   | `/documents/upload` | Upload PDF                       |
-| POST   | `/documents/url`    | Save URL for ingestion           |
-| POST   | `/documents/notes`  | Create note                      |
-| GET    | `/documents`        | List with pagination and filters |
-| GET    | `/documents/:id`    | Get document details             |
-| PATCH  | `/documents/:id`    | Update metadata                  |
-| DELETE | `/documents/:id`    | Delete document and derived data |
+| Method | Path                       | Purpose                                   |
+| ------ | -------------------------- | ----------------------------------------- |
+| POST   | `/documents/upload`        | Upload PDF                                |
+| POST   | `/documents/url`           | Save URL for ingestion                    |
+| POST   | `/documents/notes`         | Create note                               |
+| GET    | `/documents`               | List with pagination and filters          |
+| GET    | `/documents/:id`           | Get document details                      |
+| PATCH  | `/documents/:id`           | Update metadata                           |
+| DELETE | `/documents/:id`           | Delete document and derived data          |
+| POST   | `/documents/:id/reprocess` | Retry processing a failed item (Task 3.5) |
 
 Suggested list query parameters:
 
@@ -102,6 +103,17 @@ For every `:id` route, a malformed id, a missing id and another user's id all re
 **`GET /documents/:id`** → `{ document: DocumentDetail }` (includes `noteText` for notes).
 
 **`PATCH /documents/:id`** (JSON, at least one of): `title`, `description` (`null` clears it), `tags` (replaces), `collectionIds` (replaces; all must be the caller's), `noteText` (notes only, else `400`). Changed note text starts a new processing version: `status` returns to `queued`, old processing stage and error are cleared, and a new job is queued. Unchanged text does nothing. → `{ document }`.
+
+### 3.3 Processing (implemented, Task 3.5)
+
+`DocumentSummary` now also carries `chunkCount` and, for links, `canonicalUrl` once an item is ready. While `status` is `processing`, `processingStage` is one of `extracting`, `chunking`, `embedding` or `indexing` (`PROCESSING_STAGES` in `@recall/shared`). A failed item has `processingError: { code, message }`. The message is safe to show, and the code is one of the `IngestionError`, `EmbeddingError`, `QUEUE_UNAVAILABLE` or `PROCESSING_FAILED` codes.
+
+**`POST /documents/:id/reprocess`** (no body) → `{ document }`.
+
+- **Allowed:** only for `failed` items. Anything else gives `409 CONFLICT`.
+- **Effect:** starts a new processing version, so `status` returns to `queued`, the error is cleared, and a job is queued. If the queue is unreachable, the item comes back `failed` with `QUEUE_UNAVAILABLE`.
+- **Concurrent retries:** two at once start one version; the second gets `409`.
+- **Rate limit:** 30 per user per hour, then `429 RATE_LIMITED`.
 
 **`DELETE /documents/:id`** → `204`. Deletes the document and its chunks. Collection membership is stored on the document, so it goes too. A stored PDF is removed by a retryable `storage-cleanup` job in the worker. If that queue is unreachable, the API deletes the file directly.
 

@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_UPLOAD_MB } from "@recall/shared";
 import { z } from "zod";
+import { validateChunkOptions } from "../ingestion/text/chunk";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
@@ -161,10 +162,28 @@ export const workerEnvSchema = z
   .object({
     ...baseEnvShape,
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+    // Chunking (D20) and extraction limits (Task 3.2). Defaults match the code's constants.
+    CHUNK_TARGET_CHARS: z.coerce.number().int().default(1600),
+    CHUNK_OVERLAP_CHARS: z.coerce.number().int().default(200),
+    CHUNK_MAX_CHARS: z.coerce.number().int().default(2400),
+    PDF_MAX_PAGES: z.coerce.number().int().min(1).max(5000).default(500),
   })
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);
     refineEmbeddings(env, ctx);
+    try {
+      validateChunkOptions({
+        targetChars: env.CHUNK_TARGET_CHARS,
+        overlapChars: env.CHUNK_OVERLAP_CHARS,
+        maxChars: env.CHUNK_MAX_CHARS,
+      });
+    } catch (err) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHUNK_TARGET_CHARS"],
+        message: err instanceof Error ? err.message : "Invalid chunk settings.",
+      });
+    }
   });
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;

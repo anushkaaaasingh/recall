@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.3 are merged (PRs #16–#18), and Task 3.4 is in review
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.4 are merged (PRs #16–#19), and Task 3.5 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,77 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.5: ingestion pipeline and retry
+
+**Goal:**
+
+- The worker turns queued PDFs, links and notes into searchable chunks, safely under retries and concurrent edits.
+- Users can retry failed items.
+
+**Done:**
+
+- **`modules/chunks/chunk.model.ts`:** the `Chunk` model, with versioned unique index, BM25 terms index and tenant index. `Document` gained `indexedVersion`, `chunkCount`, `embeddingModel` and `canonicalUrl`. The shared summary schema has `chunkCount` and `canonicalUrl`, and `PROCESSING_STAGES` is new.
+- **`worker/ingestionProcessor.ts`:**
+  - extract (note, PDF from storage, URL) → chunk → embed → write version → conditional swap → delete other versions;
+  - real stage updates;
+  - retryable vs permanent failures, with safe user-facing reasons;
+  - stale, deleted and foreign jobs skipped, and their own chunks cleaned up.
+- **`worker.ts`:** wires storage, embeddings, chunk settings and the page limit, and logs the embedding provider and model at startup.
+- **`POST /documents/:id/reprocess`:** failed items only, a conditional version bump, the queue-down fallback, and 30 per user per hour.
+- **Rate limiter:** `perUser` option and custom message.
+- **Delete route:** uses `ChunkModel`, and `CHUNKS_COLLECTION` was removed.
+- **Env:** new `CHUNK_*` and `PDF_MAX_PAGES` (validated), also in `.env.example`.
+- **Web copy:** the library notice no longer says extraction isn't built, which would be false once this merges. It now says items are processed in the background, to refresh for the latest status, and that search comes next. Live status updates come in Task 3.7.
+
+**Tests:**
+
+- **`test/ingestion-pipeline.test.ts` (17 tests):**
+  - a note becomes overlapping, embedded chunks with BM25 terms;
+  - PDF page ranges, and the PDF's title replaces only a server-chosen title;
+  - a URL gets its canonical link and title;
+  - **versions:** the old version stays live while v1 is built, then is replaced;
+  - a crashed re-run doesn't duplicate chunks;
+  - an edit during processing discards the work, and a delete during processing leaves no chunks;
+  - stale, deleted, finished and foreign jobs are skipped;
+  - a scanned PDF and a metadata-IP link fail permanently;
+  - a busy embedding service is retried, then fails on the last attempt;
+  - no key gives `EMBEDDINGS_NOT_CONFIGURED`;
+  - unexpected errors give a generic reason that never leaks internals;
+  - success on a later attempt.
+- **`test/ingestion.test.ts`:** the worker end-to-end test now runs the real pipeline through Redis and BullMQ.
+- **`test/documents-library.test.ts`, 6 reprocess tests:** retry queues v1, 409 when not failed, a double click starts one version, 404 for another user, queue down, and the per-user rate limit.
+
+**Changed files:**
+
+- `apps/server/src/{modules/chunks/chunk.model.ts, modules/documents/{document.model,document.routes,document.service}.ts, worker/ingestionProcessor.ts, worker.ts, middleware/rateLimit.ts, app.ts, config/env.ts}`
+- `packages/shared/src/schemas/documents.ts` and `.env.example`
+- tests: `ingestion-pipeline.test.ts` (new), `ingestion.test.ts`, `documents-library.test.ts`, `env.test.ts`
+- docs: `API_SPEC`, `DATABASE`, `DECISIONS`, `PHASE3_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+  # shared 60, web 58, server 361: 479/479 passed
+  # (one web test asserted the old notice copy; it was updated and the web suite re-run: 58/58)
+  # The first full run had storage.test.ts skipped because the dev container's S3 test server
+  # had stopped. After a restart, 32/32 passed.
+```
+
+**Known issues:**
+
+- Tags and collections edited after processing aren't copied to chunks yet. That's Task 3.6, together with the vector index and corpus stats.
+- The UI still shows the Week 2 status copy. Real stages and the Retry button come in Task 3.7.
+- pdf.js work for one document can't be interrupted. A pathological PDF holds one worker slot until BullMQ's stalled-job check.
+
+**Next exact task:**
+
+- Task 3.6: vector index script (`pnpm db:indexes`), per-user BM25 corpus stats, and copying tag and collection edits to chunks.
 
 ### 2026-12-24 — Task 3.4: embedding provider
 

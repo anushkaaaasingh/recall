@@ -210,3 +210,24 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **No key means items fail clearly (D19):**
   - Without `VOYAGE_API_KEY`, the app still starts, and items fail with `EMBEDDINGS_NOT_CONFIGURED`.
   - `EMBEDDING_PROVIDER=test` is a deterministic feature-hashing provider (`recall-test-hash-v1`) for tests and CI. Env validation refuses it in production.
+
+## 2026-12-24 — Task 3.5 ingestion pipeline
+
+- **Live chunks are chosen by `Document.indexedVersion`, not by a flag on each chunk.**
+  - Writing a version's chunks and making them live are separate steps, and only the second is one atomic, conditional document update.
+  - Searches filter chunks to `ingestVersion === indexedVersion`. Week 4 joins documents for titles anyway, so this costs nothing extra.
+  - A crash at any point leaves at worst some unused chunks of another version. They're never visible, and the next successful run deletes them.
+- **While a new version is being built, the old one stays searchable.** Search results for a note being edited show its previous text until the new version is ready. Hiding it would make a just-edited item disappear from search for seconds or minutes.
+- **Races are decided by conditional updates on `activeVersion`.**
+  - Every stage change and the final swap match `{ _id, userId, activeVersion: version }`.
+  - If a newer edit or a delete overtook the job, the match fails. The job deletes the chunks it wrote and finishes as "skipped", not "failed".
+- **Retries:**
+  - Only errors marked permanent (`IngestionError.permanent`, or an `EmbeddingError` that isn't retryable) fail at once. They're thrown as BullMQ `UnrecoverableError`, so the job isn't retried.
+  - Retryable errors keep the item in `processing` and rethrow, so BullMQ retries them (5 attempts, exponential backoff from 5 s).
+  - On the last attempt, the item is marked `failed` with that error's code.
+  - Unknown errors are treated as retryable. If they still fail on the last attempt, the item gets the generic `PROCESSING_FAILED` message, and the real error goes only to the worker log.
+- **Re-runs are idempotent.** Before inserting, a job deletes chunks of its own version. A retried attempt, or a stalled job BullMQ hands to another worker, can't duplicate chunks. A document in `processing` can be picked up again for the same version.
+- **Retrying a failed item is allowed only for `failed` items.** It's conditional on `{ status: "failed", activeVersion }`, so a double click starts one version. It's limited to 30 per user per hour, because each retry repeats extraction and paid embedding calls. Re-indexing `ready` items isn't offered yet.
+- **`createRateLimiter` gained a `perUser` option** that keys by the signed-in user id. It's for limits on actions that cost money, where an IP-based key is wrong both ways: a shared office IP, or a user switching networks.
+- **Chunk inserts must not use `lean: true`.** Lean `insertMany` skips casting, so `userId` and `documentId` were stored as strings and no ownership-scoped query matched them. A pipeline test caught it. The code now carries a comment explaining why.
+- **Worker env gained `CHUNK_TARGET_CHARS`, `CHUNK_OVERLAP_CHARS`, `CHUNK_MAX_CHARS` and `PDF_MAX_PAGES`.** Invalid chunk settings stop the worker at startup with the rule that failed. `URL_FETCH_TIMEOUT_MS` and `URL_FETCH_MAX_BYTES` from the plan were left as code constants (10 s, 5 MB). They're security limits rather than tuning knobs, so they shouldn't be loosened by accident.

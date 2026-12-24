@@ -47,7 +47,16 @@ const documentSchema = new Schema(
      * older versions are deleted after a successful swap (see PHASE1_PLAN gap 4).
      */
     activeVersion: { type: Number, required: true, default: 0, min: 0 },
+    /**
+     * The version whose chunks are live (searchable). Set by the worker in the same
+     * conditional update that marks the document ready; absent until first success.
+     */
+    indexedVersion: { type: Number, min: 0 },
     pageCount: { type: Number },
+    chunkCount: { type: Number, min: 0 },
+    embeddingModel: { type: String },
+    /** url: the page's canonical URL, if it declared one (may differ from sourceUrl). */
+    canonicalUrl: { type: String },
     processingStage: { type: String },
     processingError: { type: processingErrorSchema, required: false },
     processedAt: { type: Date },
@@ -89,6 +98,8 @@ export function toDocumentSummary(doc: DocumentRecord): DocumentSummary {
     ...(doc.mimeType ? { mimeType: doc.mimeType } : {}),
     ...(doc.sizeBytes != null ? { sizeBytes: doc.sizeBytes } : {}),
     ...(doc.pageCount != null ? { pageCount: doc.pageCount } : {}),
+    ...(doc.chunkCount != null ? { chunkCount: doc.chunkCount } : {}),
+    ...(doc.canonicalUrl ? { canonicalUrl: doc.canonicalUrl } : {}),
     tags: [...doc.tags],
     collectionIds: doc.collectionIds.map((id) => id.toString()),
     ...(doc.processingStage ? { processingStage: doc.processingStage } : {}),

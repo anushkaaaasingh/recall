@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import type { Redis } from "ioredis";
-import mongoose, { Types } from "mongoose";
+import { Types } from "mongoose";
 import { pino } from "pino";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import { Session } from "../src/modules/auth/session.model";
 import { User } from "../src/modules/auth/user.model";
 import { CollectionModel } from "../src/modules/collections/collection.model";
 import { DocumentModel } from "../src/modules/documents/document.model";
-import { CHUNKS_COLLECTION } from "../src/modules/documents/document.service";
+import { ChunkModel } from "../src/modules/chunks/chunk.model";
 import {
   createIngestionEnqueuer,
   createIngestionQueue,
@@ -59,7 +59,7 @@ beforeEach(async () => {
     Session.deleteMany({}),
     DocumentModel.deleteMany({}),
     CollectionModel.deleteMany({}),
-    mongoose.connection.collection(CHUNKS_COLLECTION).deleteMany({}),
+    ChunkModel.collection.deleteMany({}),
     queue.obliterate({ force: true }),
     cleanupQueue.obliterate({ force: true }),
   ]);
@@ -339,7 +339,8 @@ describe("PATCH /api/documents/:id", () => {
 });
 
 describe("DELETE /api/documents/:id", () => {
-  const chunks = () => mongoose.connection.collection(CHUNKS_COLLECTION);
+  // Raw inserts: these tests only need chunk ownership fields, not full chunks.
+  const chunks = () => ChunkModel.collection;
 
   it("deletes the document and its chunks, and nobody else's", async () => {
     const id = await note(app, ada);
@@ -430,5 +431,84 @@ describe("storage cleanup processor", () => {
         },
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("POST /api/documents/:id/reprocess", () => {
+  const fail = (id: string) =>
+    DocumentModel.updateOne(
+      { _id: id },
+      { $set: { status: "failed", processingError: { code: "NO_TEXT_FOUND", message: "m" } } },
+    );
+
+  it("queues a failed item again as a new version", async () => {
+    const id = await note(app, ada);
+    await fail(id);
+    await queue.obliterate({ force: true });
+
+    const res = await as(app, ada).post(`/api/documents/${id}/reprocess`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.document).toMatchObject({ id, status: "queued" });
+    expect(res.body.data.document.processingError).toBeUndefined();
+
+    const doc = await DocumentModel.findById(id).lean();
+    expect(doc?.activeVersion).toBe(1);
+    const jobs = await queue.getJobs(["waiting"]);
+    expect(jobs.map((j) => j.data)).toEqual([{ documentId: id, userId: ada.id, version: 1 }]);
+  });
+
+  it("refuses items that haven't failed", async () => {
+    const id = await note(app, ada);
+    const res = await as(app, ada).post(`/api/documents/${id}/reprocess`);
+    expect(res.status).toBe(409);
+    expect((await DocumentModel.findById(id).lean())?.activeVersion).toBe(0);
+  });
+
+  it("starts only one new version when retried twice at once", async () => {
+    const id = await note(app, ada);
+    await fail(id);
+    const results = await Promise.all([
+      as(app, ada).post(`/api/documents/${id}/reprocess`),
+      as(app, ada).post(`/api/documents/${id}/reprocess`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await DocumentModel.findById(id).lean())?.activeVersion).toBe(1);
+  });
+
+  it("gives 404 for another user's item and leaves it unchanged", async () => {
+    const id = await note(app, ada);
+    await fail(id);
+    expect((await as(app, bob).post(`/api/documents/${id}/reprocess`)).status).toBe(404);
+    expect((await DocumentModel.findById(id).lean())?.status).toBe("failed");
+  });
+
+  it("marks the item failed again if the queue is down", async () => {
+    const down = buildTestApp({
+      documents: {
+        storage,
+        enqueue: () => Promise.reject(new Error("Redis down")),
+        enqueueStorageCleanup: () => Promise.resolve(),
+      },
+    });
+    const id = await note(app, ada);
+    await fail(id);
+    const res = await as(down, ada).post(`/api/documents/${id}/reprocess`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.document).toMatchObject({
+      status: "failed",
+      processingError: { code: "QUEUE_UNAVAILABLE" },
+    });
+  });
+
+  it("limits retries per user", async () => {
+    const id = await note(app, ada);
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) {
+      statuses.push((await as(app, ada).post(`/api/documents/${id}/reprocess`)).status);
+    }
+    expect(statuses.slice(0, 30).every((s) => s === 409)).toBe(true);
+    expect(statuses[30]).toBe(429);
+    // Another user has their own allowance.
+    expect((await as(app, bob).post(`/api/documents/${id}/reprocess`)).status).toBe(404);
   });
 });
