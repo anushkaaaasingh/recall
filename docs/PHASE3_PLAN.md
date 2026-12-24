@@ -1,6 +1,6 @@
 # Recall — Phase 3 Plan (Week 3: Processing and indexing)
 
-**Status:** Proposal, awaiting approval. Nothing here is implemented.
+**Status:** Approved 2026-12-24 (all recommendations, D16–D22). In progress: 3.1 merged (PR #16), 3.2 in review.
 **Date:** 2026-12-24
 **Builds on:** Week 2 (library, queue, worker, storage), `docs/ROADMAP.md` Week 3, `docs/AI_SEARCH.md` §2–5, and gaps 1–6 in `docs/PHASE1_PLAN.md` §2.
 

@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3). Task 3.1 is in review. The Week 3 decisions (D16–D22) are still awaiting approval
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Task 3.1 is merged (PR #16) and Task 3.2 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,68 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.2: PDF and note extractors
+
+**Goal:**
+
+- Turn stored PDFs and note text into cleaned text with page data.
+- Return safe, specific errors for every way that can fail.
+
+**Done:**
+
+- `apps/server/src/ingestion/errors.ts`: `IngestionError`, with these codes:
+  - `PDF_ENCRYPTED`
+  - `PDF_UNREADABLE`
+  - `PDF_TOO_MANY_PAGES`
+  - `NO_TEXT_FOUND`
+  - `TEXT_TOO_LONG`
+- `apps/server/src/ingestion/extractors/`:
+  - `extractPdf` (unpdf): per-page text, page count, `pageStarts`, and a filtered metadata title.
+  - `extractNote`.
+  - Shared limits: 500 pages and 2 M characters.
+- `apps/server/src/lib/streams.ts`: `readToBuffer` with a byte cap, which Task 3.5 uses to read stored uploads.
+- `scripts/generate-pdf-fixtures.py` and 6 committed fixtures in `apps/server/test/fixtures/pdf/`: three pages, a blank middle page, no text, encrypted, corrupt, and twelve pages.
+- PHASE3_PLAN status set to approved.
+
+**Tests:**
+
+- `test/ingestion/extractors.test.ts` (14 tests) covers:
+  - page mapping, including a blank page;
+  - title filtering;
+  - the caller's buffer being left untouched;
+  - all five error codes, with parser text never in the user message;
+  - the page and character limits;
+  - the note extractor;
+  - the stream cap.
+
+**Changed files:**
+
+- `apps/server/package.json` (unpdf 3.1.0) and `pnpm-lock.yaml`
+- `apps/server/src/ingestion/{errors.ts, extractors/*}` and `apps/server/src/lib/streams.ts`
+- `apps/server/test/ingestion/extractors.test.ts` and `apps/server/test/fixtures/pdf/*`
+- `scripts/generate-pdf-fixtures.py`
+- `docs/{PHASE3_PLAN,DECISIONS,PROGRESS}.md`
+
+**Commands run:**
+
+```bash
+python3 scripts/generate-pdf-fixtures.py   # 6 fixtures written
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 251: 369/369 passed
+```
+
+**Known issues:**
+
+- A malicious PDF could still keep pdf.js busy for a long time. Task 3.5 bounds this with the job's lock and timeout.
+
+**Next exact task:**
+
+- Task 3.3: SSRF-safe URL fetching and HTML extraction (Readability + linkedom).
 
 ### 2026-12-24 — Task 3.1: text cleaning, chunking and tokenising
 
