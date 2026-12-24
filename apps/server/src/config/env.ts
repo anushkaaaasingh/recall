@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_UPLOAD_MB } from "@recall/shared";
 import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -110,7 +111,7 @@ export const envSchema = z
     COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
     AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
-    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
+    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(DEFAULT_MAX_UPLOAD_MB),
   })
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);

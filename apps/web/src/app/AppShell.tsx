@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { ErrorAlert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { useCurrentUser, useLogout } from "../features/auth/authApi";
@@ -18,9 +18,28 @@ export function AppShell() {
       </a>
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link to="/" className="text-lg font-bold tracking-tight text-ink">
-            Recall
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link to="/" className="text-lg font-bold tracking-tight text-ink">
+              Recall
+            </Link>
+            <nav aria-label="Main" className="flex items-center gap-4 text-sm font-medium">
+              {[
+                { to: "/", label: "Dashboard", end: true },
+                { to: "/library", label: "Library", end: false },
+              ].map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `inline-flex min-h-11 items-center ${isActive ? "text-accent" : "text-ink-muted hover:text-ink"}`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
           <div className="flex min-w-0 items-center gap-3">
             {user ? (
               <span className="hidden truncate text-sm text-ink-muted sm:inline">{user.email}</span>

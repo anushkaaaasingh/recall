@@ -1,0 +1,58 @@
+import type { DocumentStatus, DocumentSummary } from "@recall/shared";
+
+const LABELS: Record<DocumentStatus, string> = {
+  queued: "Queued",
+  processing: "Processing",
+  ready: "Ready",
+  failed: "Failed",
+};
+
+const STYLES: Record<DocumentStatus, string> = {
+  queued: "border-border bg-canvas text-ink-muted",
+  processing: "border-accent/30 bg-accent/10 text-accent",
+  ready: "border-success/30 bg-success-soft text-success",
+  failed: "border-danger/30 bg-danger-soft text-danger",
+};
+
+export function StatusBadge({ status }: { status: DocumentStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${STYLES[status]}`}
+    >
+      {LABELS[status]}
+    </span>
+  );
+}
+
+export const TYPE_LABELS: Record<DocumentSummary["type"], string> = {
+  pdf: "PDF",
+  url: "Web page",
+  note: "Note",
+};
+
+/** One honest line about where processing stands. Decision D15: nothing is faked. */
+export function statusDetail(
+  doc: Pick<DocumentSummary, "status" | "processingError">,
+): string | null {
+  if (doc.status === "failed") return doc.processingError?.message ?? "Processing failed.";
+  if (doc.status === "queued") return "Saved. Waiting for processing.";
+  return null;
+}
+
+/** Shown once on screens that list queued items, until extraction ships (Week 3). */
+export const PROCESSING_NOTICE =
+  "Text extraction and search aren't available yet, so new items stay queued for now. Everything you save is kept and will be processed once that part of Recall is built.";
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${String(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
