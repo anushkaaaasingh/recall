@@ -1,6 +1,6 @@
 # Phase 4 (Week 4) — Search and ranking
 
-**Status:** Approved 2026-12-24 (all recommendations, D23–D29). In progress: 4.1 and 4.2 in review.
+**Status:** Approved 2026-12-24 (all recommendations, D23–D29). In progress: 4.1 merged (PR #24), 4.2 and 4.3 in review.
 
 ## Goal
 
