@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3) is code complete and verified here (PRs #16–#22). Two checks are waiting on the user's machine (a real Voyage key and real websites). The Week 4 plan (`docs/PHASE4_PLAN.md`) is waiting for approval
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,60 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.1: BM25 core
+
+**Goal:** hand-written, tested BM25 ranking and top-K selection (AI_SEARCH §5 and §8, D23).
+
+**Done:**
+
+- **`apps/server/src/search/bm25.ts`:**
+  - `queryTerms` (shared tokeniser, de-duplicated), `bm25Idf` (Lucene form, clamped), `termFrequency` (binary search over the stored sorted terms) and `scoreChunk`;
+  - `rankBm25`, which returns `{ id, score, matchedTerms }`, highest score first, with ties broken by id;
+  - parameter validation, and `DEFAULT_BM25_PARAMS` (`k1` 1.2, `b` 0.75).
+- **`apps/server/src/search/topK.ts`:** a generic bounded min-heap, `O(n log k)`.
+- **`docs/AI_SEARCH.md`:** "As implemented" notes (parameters, tokenisation, edge cases, complexity).
+- **Docs:** approval of D23–D29 recorded in `DECISIONS.md` and `PHASE4_PLAN.md`.
+
+**Tests:** `apps/server/test/bm25.test.ts` (20 new).
+
+- **The AI_SEARCH list:**
+  - term-frequency saturation;
+  - length normalisation, including `b = 0`;
+  - rare beats common;
+  - empty query, stop words only, and empty corpus.
+- **Formula checks:**
+  - the exact formula for one term;
+  - IDF never negative and clamped;
+  - `k1 = 0` ignores counts;
+  - no division by zero without length data.
+- **Ranking behaviour:**
+  - repeated query words counted once;
+  - tokeniser parity (case, accents, apostrophes);
+  - `k` cap and deterministic ties;
+  - invalid parameters rejected.
+- **`topK`:** 50 random runs checked against a full sort, plus edge cases, generators and invalid `k`.
+
+**Changed files:**
+
+- `apps/server/src/search/{bm25,topK}.ts` (new)
+- `apps/server/test/bm25.test.ts` (new)
+- docs: `AI_SEARCH`, `DECISIONS`, `PHASE4_PLAN`, `PROGRESS`
+
+**Commands run:**
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems (the first run flagged 3 heap helpers with an unused type parameter; they became closures)
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 393: 521/521 passed (after restarting the workspace Redis and Docker)
+```
+
+**Known issues:** none. BM25 isn't wired to the database yet; that's Task 4.3.
+
+**Next exact task:**
+
+- **Task 4.2:** `search/rrf.ts` (RRF `k = 60`, dedupe by chunk id, at most 3 per document) and `search/snippet.ts` (a window around the best match, with highlight offsets).
 
 ### 2026-12-24 — Task 3.8: Week 3 verification and Week 4 plan
 
