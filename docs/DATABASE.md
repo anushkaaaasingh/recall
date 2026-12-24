@@ -98,7 +98,7 @@ Indexes:
 - `{ userId: 1, live: 1, "terms.t": 1 }` (multikey) for BM25 candidate and document-frequency lookups. This replaced `{ userId: 1, "terms.t": 1 }` in Task 4.3, and `pnpm db:indexes` drops the old index with `syncIndexes`.
 - Atlas Vector Search index `chunk_embedding` (Task 3.6, created by `pnpm db:indexes`):
   - a `vector` field on `embedding` with `numDimensions = EMBEDDING_DIMENSIONS` and `cosine` similarity;
-  - `filter` fields `userId`, `documentId`, `ingestVersion`, `live` (added in Task 4.3), `type`, `tags` and `collectionIds`.
+  - `filter` fields `userId`, `documentId`, `ingestVersion`, `live` (added in Task 4.3), `embeddingModel` (Task 4.4), `type`, `tags` and `collectionIds`.
   - It is dropped and recreated when the dimensions change.
 
 **Live chunks:** `Document.indexedVersion` names the version whose chunks are searchable. The worker writes the new version's chunks first, then sets `status: "ready"` and `indexedVersion` in one conditional update (`activeVersion` must still match), and only then deletes other versions. Searches keep only chunks with `ingestVersion === indexedVersion`, which `live: true` records on the chunk itself (D24), because `$vectorSearch` filters can't join to documents. Right after the swap, the worker sets the old version's chunks to `live: false`, then the new version's to `live: true`, so a document is never live twice. If a step fails, the job retries and the swap repeats harmlessly. `repairLiveFlags()` (run by `pnpm db:indexes`) backfills and repairs the flag from `indexedVersion`. That way a half-written or abandoned version is never visible, and the previous version stays searchable while a new one is built.
