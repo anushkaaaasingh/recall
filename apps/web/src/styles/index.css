@@ -18,6 +18,8 @@
   --color-danger-soft: #fef3f2;
   --color-success: #067647;
   --color-success-soft: #ecfdf3;
+  /* Search highlights: dark ink on pale yellow, 17:1 contrast. */
+  --color-highlight: #fff1a8;
   --color-focus: #2f4fd1;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
