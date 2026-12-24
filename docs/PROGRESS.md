@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2) complete. The Week 3 plan (`docs/PHASE3_PLAN.md`) is awaiting approval
+- **Current phase:** Phase 3 (Week 3). Task 3.1 is in review. The Week 3 decisions (D16–D22) are still awaiting approval
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,58 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.1: text cleaning, chunking and tokenising
+
+**Goal:**
+
+- Build the pure text functions the ingestion pipeline needs, with tests.
+- No I/O and no new dependencies.
+
+**Done (`apps/server/src/ingestion/text/`):**
+
+- `cleanText`: NFKC; one line-ending style; removes control, zero-width and soft-hyphen characters; collapses spaces; one blank line between paragraphs.
+- `joinPages` and `pageAt`: join PDF pages and map any offset back to its 1-based page, including empty pages.
+- `chunkText`: paragraph, then line, sentence, clause and word boundaries. Target, overlap and maximum are configurable, with D20 defaults of 1,600, 200 and 2,400 characters. Every chunk satisfies `text === source.slice(startOffset, endOffset)`, and PDF chunks carry `pageStart` and `pageEnd`.
+- `tokenize` and `termFrequencies`: the BM25 tokeniser (D21) shared by chunks and, in Week 4, queries.
+
+**Tests:**
+
+- `test/ingestion/{clean,chunk,tokenize}.test.ts`, 39 tests in all.
+- They include an invariant check over 40 seeded random texts with two option sets:
+  - offsets map back exactly;
+  - no chunk is over the maximum;
+  - no text is skipped;
+  - progress is always made;
+  - first and last offsets cover the text.
+- They also check page-range correctness, average chunk length near the target, and option validation.
+
+**Changed files:**
+
+- `apps/server/src/ingestion/text/{clean,chunk,tokenize,index}.ts`
+- `apps/server/test/ingestion/{clean,chunk,tokenize}.test.ts`
+- `docs/DECISIONS.md`, `docs/PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 237: 355/355 passed
+```
+
+**Known issues:**
+
+- No stemming.
+- Weak keyword tokens for scripts without spaces.
+- PDF line-break hyphenation is kept as is.
+- All three are recorded in DECISIONS.md.
+
+**Next exact task:**
+
+- Task 3.2, PDF and note extractors. It needs D17 (unpdf) approved.
 
 ### 2026-12-24 — Task 2.8: Week 2 verification and checkpoint
 
