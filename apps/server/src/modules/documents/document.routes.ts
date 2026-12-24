@@ -1,4 +1,5 @@
 import {
+  canRetryProcessing,
   createNoteSchema,
   createUrlDocumentSchema,
   listDocumentsQuerySchema,
@@ -264,6 +265,13 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: 
     const existing = await findOwnedDocument(userId, id);
     if (existing.status !== "failed") {
       throw new AppError(409, "CONFLICT", "Only items that failed to process can be retried.");
+    }
+    if (!canRetryProcessing(existing)) {
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Retrying won't help with this item. Fix the problem described and add it again.",
+      );
     }
     // Conditional on the state we checked, so two quick clicks start one new version.
     const updated = await DocumentModel.findOneAndUpdate(

@@ -246,3 +246,13 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
   - collection delete;
   - the worker right after its swap, for edits made during processing.
   - It isn't a background sync, so search filters are correct as soon as the request returns.
+
+## 2026-12-24 — Task 3.7 processing UI
+
+- **Statuses refresh by polling, every 3 seconds, and only while something is unfinished.**
+  - The library list polls while any row on the page is queued or processing. The detail page polls while its item is. The dashboard's Queued and Processing tiles poll while their count is above zero.
+  - TanStack Query pauses polling in hidden tabs, and it stops when everything is ready or failed.
+  - I didn't use server-sent events or WebSockets. They would add a long-lived connection to the API and to the Vercel rewrite (D4) for a status that changes a few times per item. We can revisit this if polling load is ever measurable.
+- **Retry appears only where it can help.** Failures caused by the saved input itself (a password-protected or unreadable PDF, a scanned PDF with no text, a file too large, a blocked address) fail the same way every time. The UI keeps the reason but shows no Retry for them, and the API refuses them with 409, so a script can't burn embedding calls on them. Website errors stay retryable, because the site can change.
+- **The stage text maps the worker's real `processingStage`.** An unknown stage shows "Processing…", never an invented step or a percentage.
+- **Small fix outside the task:** the app header overflowed by 8px at phone width since Collections was added in Week 2. It now wraps. I checked it at 390px and 320px.

@@ -1,4 +1,5 @@
 import {
+  canRetryProcessing,
   DOCUMENT_STATUSES,
   DOCUMENT_TYPES,
   listDocumentsQuerySchema,
@@ -16,9 +17,12 @@ import {
   formatDate,
   PROCESSING_NOTICE,
   StatusBadge,
+  indexedSummary,
+  isInProgress,
   statusDetail,
   TYPE_LABELS,
 } from "./status";
+import { RetryProcessing } from "./RetryProcessing";
 
 const FILTER_KEYS = [
   "q",
@@ -252,9 +256,7 @@ export function LibraryPage() {
         )
       ) : (
         <>
-          {items.some((doc) => doc.status === "queued") ? (
-            <InfoNote>{PROCESSING_NOTICE}</InfoNote>
-          ) : null}
+          {items.some(isInProgress) ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
           <p className="text-sm text-ink-muted" aria-live="polite">
             {total === 1 ? "1 item" : `${String(total)} items`}
           </p>
@@ -264,6 +266,7 @@ export function LibraryPage() {
           >
             {items.map((doc) => {
               const detail = statusDetail(doc);
+              const indexed = indexedSummary(doc);
               return (
                 <li key={doc.id} className="flex flex-col gap-1.5 p-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -281,6 +284,7 @@ export function LibraryPage() {
                     {TYPE_LABELS[doc.type]}
                     {doc.sizeBytes != null ? ` · ${formatBytes(doc.sizeBytes)}` : ""} · Added{" "}
                     {formatDate(doc.createdAt)}
+                    {indexed ? ` · ${indexed}` : ""}
                     {doc.sourceUrl && doc.sourceUrl !== doc.title ? (
                       <span className="block truncate">{doc.sourceUrl}</span>
                     ) : null}
@@ -291,6 +295,9 @@ export function LibraryPage() {
                     >
                       {detail}
                     </p>
+                  ) : null}
+                  {canRetryProcessing(doc) ? (
+                    <RetryProcessing id={doc.id} title={doc.title} />
                   ) : null}
                   {doc.tags.length > 0 ? (
                     <ul aria-label="Tags" className="flex flex-wrap gap-1.5">

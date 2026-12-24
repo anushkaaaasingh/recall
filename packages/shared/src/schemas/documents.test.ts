@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { toFieldErrors } from "../validation";
 import {
+  canRetryProcessing,
+  UNRETRYABLE_FAILURE_CODES,
   createNoteSchema,
   createUrlDocumentSchema,
   documentSummarySchema,
@@ -154,5 +156,21 @@ describe("documentSummarySchema", () => {
       false,
     );
     expect(documentSummarySchema.safeParse({ ...doc, userId: ID_B }).success).toBe(false);
+  });
+});
+
+describe("canRetryProcessing", () => {
+  it("allows retries only for failures a retry might fix", () => {
+    const failed = (code: string) => ({
+      status: "failed",
+      processingError: { code, message: "m" },
+    });
+    expect(canRetryProcessing(failed("URL_UNREACHABLE"))).toBe(true);
+    expect(canRetryProcessing(failed("PROCESSING_FAILED"))).toBe(true);
+    expect(canRetryProcessing({ status: "failed" })).toBe(true);
+    for (const code of UNRETRYABLE_FAILURE_CODES)
+      expect(canRetryProcessing(failed(code))).toBe(false);
+    expect(canRetryProcessing({ status: "ready" })).toBe(false);
+    expect(canRetryProcessing({ status: "queued" })).toBe(false);
   });
 });
