@@ -54,6 +54,8 @@ const documentSchema = new Schema(
     indexedVersion: { type: Number, min: 0 },
     pageCount: { type: Number },
     chunkCount: { type: Number, min: 0 },
+    /** Sum of the live chunks' token lengths, for maintaining BM25 corpus stats on change. */
+    indexedLength: { type: Number, min: 0 },
     embeddingModel: { type: String },
     /** url: the page's canonical URL, if it declared one (may differ from sourceUrl). */
     canonicalUrl: { type: String },

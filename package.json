@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "db:indexes": "pnpm --filter @recall/server db:indexes"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

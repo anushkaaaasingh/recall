@@ -21,6 +21,7 @@ import type { EnqueueIngestion } from "../../queue/ingestion";
 import type { EnqueueStorageCleanup } from "../../queue/storageCleanup";
 import type { StorageProvider } from "../../storage";
 import { ChunkModel } from "../chunks/chunk.model";
+import { applyCorpusDelta } from "../chunks/corpusStats";
 import {
   DocumentModel,
   toDocumentDetail,
@@ -233,6 +234,14 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: 
       .lean<DocumentRecord>();
     if (!updated) throw documentNotFound(); // deleted concurrently
 
+    // Chunks carry copies of tags and collections for search filters (gap 3).
+    if (input.tags !== undefined || input.collectionIds !== undefined) {
+      await ChunkModel.updateMany(
+        { documentId: updated._id, userId },
+        { $set: { tags: updated.tags, collectionIds: updated.collectionIds } },
+      );
+    }
+
     const result = textChanged
       ? await enqueueOrMarkFailed(updated, deps.enqueue, req.log)
       : updated;
@@ -288,6 +297,12 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: 
 
     // Derived data. Collection membership lives on the document, so it is already gone.
     await ChunkModel.deleteMany({ documentId: deleted._id, userId: deleted.userId });
+    if (deleted.indexedVersion != null) {
+      await applyCorpusDelta(deleted.userId, {
+        chunkCount: -(deleted.chunkCount ?? 0),
+        totalLength: -(deleted.indexedLength ?? 0),
+      });
+    }
 
     if (deleted.storageKey) {
       const cleanup = {

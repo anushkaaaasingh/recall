@@ -231,3 +231,18 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **`createRateLimiter` gained a `perUser` option** that keys by the signed-in user id. It's for limits on actions that cost money, where an IP-based key is wrong both ways: a shared office IP, or a user switching networks.
 - **Chunk inserts must not use `lean: true`.** Lean `insertMany` skips casting, so `userId` and `documentId` were stored as strings and no ownership-scoped query matched them. A pipeline test caught it. The code now carries a comment explaining why.
 - **Worker env gained `CHUNK_TARGET_CHARS`, `CHUNK_OVERLAP_CHARS`, `CHUNK_MAX_CHARS` and `PDF_MAX_PAGES`.** Invalid chunk settings stop the worker at startup with the rule that failed. `URL_FETCH_TIMEOUT_MS` and `URL_FETCH_MAX_BYTES` from the plan were left as code constants (10 s, 5 MB). They're security limits rather than tuning knobs, so they shouldn't be loosened by accident.
+
+## 2026-12-24 — Task 3.6 indexes, corpus stats and filter copies
+
+- **`pnpm db:indexes` creates every Mongoose index plus the vector index, then waits until the index is queryable.** It's a script, not an API or worker startup step. Creating search indexes needs more privileges than the app should run with, and it can take minutes on Atlas.
+- **When the dimensions change, the vector index is dropped and recreated.** Atlas Local rejects in-place `updateSearchIndex` for vector indexes ("mappings is required"). A dimension change means every chunk has to be re-embedded anyway, so nothing usable is lost.
+- **Vector search tests run against a real Atlas Local container**, not a mock. CI now runs `mongodb/mongodb-atlas-local:8` as a service (`TEST_ATLAS_URI`). The tests create the index, check it's idempotent, change the dimensions, and run a `$vectorSearch` with `userId` and `type` pre-filters. Plain MongoDB gives a clear `VectorSearchUnsupportedError`.
+- **Corpus stats are kept up to date incrementally, with a repair function.**
+  - The swap uses `findOneAndUpdate` with `returnDocument: "before"`, so the worker knows the previous live counts without another query.
+  - A crash between the swap and the `$inc` could cause drift. `recomputeCorpusStats` rebuilds the stats from live chunks.
+  - Exact stats aren't critical: they only set BM25's length normalisation and IDF scale.
+- **Filter copies on chunks are updated where the change happens:**
+  - the document PATCH;
+  - collection delete;
+  - the worker right after its swap, for edits made during processing.
+  - It isn't a background sync, so search filters are correct as soon as the request returns.
