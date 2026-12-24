@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1 and 3.2 are merged (PRs #16 and #17), and Task 3.3 is in review
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.3 are merged (PRs #16–#18), and Task 3.4 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,67 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.4: embedding provider
+
+**Goal:**
+
+- A provider-agnostic embedding interface with a production Voyage adapter (D16), and a test provider for CI (D19).
+
+**Done (`apps/server/src/ai/embeddings/`):**
+
+- `types.ts`: the `EmbeddingProvider` interface (`embedDocuments`, `embedQuery`, `model`, `dimensions`), and `EmbeddingError` with 5 codes, each marked retryable or not.
+- `voyage.ts`: the Voyage adapter over `fetch`:
+  - batching (128 inputs or about 100k tokens);
+  - retries with full-jitter backoff and `Retry-After`;
+  - a 30 s request timeout;
+  - response validation (shape, indices, dimensions);
+  - no logging of keys, text or provider bodies.
+- `testProvider.ts`: deterministic feature-hashing vectors, refused in production.
+- `index.ts`: `createEmbeddingProvider(env)`. With no key, it returns a provider that fails with `EMBEDDINGS_NOT_CONFIGURED`.
+- New env vars in `config/env.ts` and `.env.example`: `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `VOYAGE_API_KEY` and `VOYAGE_BASE_URL`, used by both the API and the worker.
+- The provider isn't wired into the worker yet. That's Task 3.5.
+
+**Tests:**
+
+- `test/ai/embeddings.test.ts` (26 tests), run against a local fake Voyage server. They cover:
+  - the request shape and auth header;
+  - order preserved when the server replies out of order;
+  - batching, and retries on 503, 429 and 500 with exact backoff delays;
+  - `Retry-After`, giving up after the retry limit, and network drops and timeouts;
+  - no retry on 400, 401 or 403;
+  - 4 malformed responses;
+  - logs and errors checked for the key and the text;
+  - the test provider's determinism and similarity;
+  - env defaults, refusing `test` in production, and validation messages that never include values.
+- `test/env.test.ts`: the default-env snapshots now include the embedding defaults.
+
+**Changed files:**
+
+- `apps/server/src/ai/embeddings/*`, `apps/server/src/config/env.ts` and `.env.example`
+- `apps/server/test/ai/embeddings.test.ts` and `apps/server/test/env.test.ts`
+- `docs/{PHASE3_PLAN,DECISIONS,PROGRESS}.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 343: 461/461 passed
+                    # (the first run had 2 env snapshot failures, which were expected; fixed and re-run)
+```
+
+**Known issues:**
+
+- Not yet called against the real Voyage API. That needs the user's key, and the dev container can't reach the host.
+- A real-key smoke test is planned for Task 3.8, on the user's machine.
+
+**Next exact task:**
+
+- Task 3.5: the real ingestion processor (extract, chunk, embed, versioned chunk writes and swap), plus `POST /documents/:id/reprocess`.
 
 ### 2026-12-24 — Task 3.3: safe URL fetching and HTML extraction
 

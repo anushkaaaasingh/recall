@@ -45,6 +45,10 @@ describe("loadEnv", () => {
       STORAGE_LOCAL_DIR: ".data/uploads",
       S3_REGION: "auto",
       S3_FORCE_PATH_STYLE: false,
+      EMBEDDING_PROVIDER: "voyage",
+      EMBEDDING_MODEL: "voyage-4-lite",
+      EMBEDDING_DIMENSIONS: 1024,
+      VOYAGE_BASE_URL: "https://ai.mongodb.com/v1",
     });
   });
 
@@ -135,6 +139,10 @@ describe("loadWorkerEnv", () => {
       STORAGE_LOCAL_DIR: ".data/uploads",
       S3_REGION: "auto",
       S3_FORCE_PATH_STYLE: false,
+      EMBEDDING_PROVIDER: "voyage",
+      EMBEDDING_MODEL: "voyage-4-lite",
+      EMBEDDING_DIMENSIONS: 1024,
+      VOYAGE_BASE_URL: "https://ai.mongodb.com/v1",
     });
   });
 
