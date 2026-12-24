@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1–4.3 are merged (PRs #24–#26), and Tasks 4.4 and 4.5 are in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1–4.4 are merged (PRs #24–#27), and Tasks 4.5 and 4.6 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,78 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.6: search UI
+
+**Goal:** a `/search` page with a query box, a mode switch, filters, result cards and the passage view at `/library/:id?chunk=…`, with loading, empty, error and degraded states.
+
+**Done:**
+
+- **New `apps/web/src/features/search/`:**
+  - `searchApi.ts`: URL ↔ request parsing with the shared schemas, so invalid values are dropped. `useSearch` keeps the previous results while loading and doesn't retry 400, 401, 403, 404, 429 or 503. `usePassage` fetches the passage.
+  - `Highlighted.tsx` renders snippet offsets as `<mark>` over plain text, ignoring bad ranges. Also the page labels.
+  - `SearchPage.tsx` covers:
+    - the search and tag fields;
+    - the Hybrid, Keyword and Meaning radio group (hybrid by default);
+    - the Type and Collection filters (all of it in the URL);
+    - result cards with title, type, pages, "Matched by keyword #n, meaning #m" and the highlighted snippet;
+    - the count and measured time;
+    - states: idle, loading, empty with suggestions, error with Try again, rate-limited (shown, not retried), semantic 503 with "Search by keyword instead", "keyword matches only" with the server's reason, and the capped-candidates note.
+  - `MatchedPassage.tsx` appears on the item page when `?chunk=` is a valid id. It's focused and scrolled into view, and explains when the passage no longer exists.
+- **Item page:** "Back to search results" returns to the exact search the user came from (router state, `/search` paths only).
+- **Navigation and styles:** a "Search" link in the main nav, and a `--color-highlight` token.
+
+**Tests:** `apps/web/src/features/search/search.test.tsx` (14 new) covers:
+
+- URL parsing;
+- no search without a query;
+- the full search, with highlights, the URL and the request body;
+- mode and filter changes reaching the API;
+- the empty, degraded, 503-with-keyword-fallback, 429-without-retry and loading states;
+- snippet HTML is never rendered;
+- opening a result focuses the passage, and the back link returns;
+- a stale passage shows a 404 message;
+- a malformed chunk id is ignored, with no request made;
+- the nav link.
+
+**Browser run** (Playwright against the real API, worker, Atlas Local and Redis, with `EMBEDDING_PROVIDER=test`). These all passed:
+
+- 4 items (3 notes and a PDF) reached Ready;
+- the hybrid top result is the right note, with highlights, both ranks and no degraded notice;
+- opening it focuses the passage, and the back link restores the search;
+- keyword mode only matches passages that contain the word;
+- the type filter shows the PDF with "Pages 1–3";
+- semantic mode returns results;
+- the empty state shows;
+- a second user sees none of the first user's passages;
+- no horizontal overflow at 390 px.
+
+Screenshots: `screenshots/19-search-hybrid.png`, `20-matched-passage.png`, `21-search-empty.png`, `22-search-mobile.png`.
+
+**Changed files:**
+
+- `apps/web/src/features/search/{searchApi.ts, Highlighted.tsx, SearchPage.tsx, MatchedPassage.tsx, search.test.tsx}` (new)
+- `apps/web/src/{app/routes.tsx, app/AppShell.tsx, features/library/DocumentPage.tsx, styles/index.css, test/setup.ts}`
+- docs: `PROGRESS`, `PHASE4_PLAN`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm --filter @recall/web test   # 81/81 (67 existing + 14 new)
+# Server code is unchanged since Task 4.5's full run (588/588), so I didn't re-run the server suite.
+```
+
+**Known issues:**
+
+- **Unrelated passages in hybrid results.** Meaning search always returns the nearest passages, even when none are really related. With a small library, hybrid results can include them below the real matches (the screenshot shows "Sourdough" for "rank fusion"; test embeddings make this worse than real ones would). A minimum similarity for the semantic list would fix this. I didn't add one without your say, because the threshold depends on the model; it's proposed for the Week 4 check.
+- **Radio switch lag.** The mode radio button switches one frame after the URL updates (React Router's transition). I saw no flicker by eye. The browser script waits for the URL instead.
+
+**Next exact task:**
+
+- **Task 4.7:** Week 4 verification on a fresh clone, a measured latency sample, and the Week 5 plan for approval.
 
 ### 2026-12-24 — Task 4.5: search API
 
