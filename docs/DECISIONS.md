@@ -278,3 +278,8 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Tag filter means "has all of these tags"** (`$all`). Type filter means "any of these types". Collection filter is one collection. These match the API spec's example shape (`type: [...]`, `tags: [...]`, `collectionId`).
 - **Candidates are capped at 5,000 per query, and `capped: true` reports it.** Which candidates are kept past the cap follows index order, not relevance. That's acceptable for a personal library, and the cap is logged so we can see if it is ever hit (Task 4.5).
 - **`pnpm db:indexes` now uses `syncIndexes` for chunks**, to drop the replaced `{ userId, "terms.t" }` index. That only touches indexes on the chunks collection. Other models still use `createIndexes`.
+
+## 2026-12-24 — Task 4.4 semantic retrieval
+
+- **`embeddingModel` is now a vector filter field, and every semantic query filters on it.** AI_SEARCH §4 says never to mix vectors from different models. A dimension change already forces a rebuild, but two models with the same dimension would otherwise be compared silently. Adding the field means one more `pnpm db:indexes` (the index is recreated, and chunks don't change).
+- **The index state is checked before querying**, and "ready" is cached for 30 seconds. Atlas returns an empty result, not an error, for a missing or building index, so without this check "not set up" would look like "nothing found". This is D27's "say so" rule applied at the retrieval layer. Task 4.5 maps `SemanticUnavailableError` and `EmbeddingError` to 503 or degraded hybrid results.

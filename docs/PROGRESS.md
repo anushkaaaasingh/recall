@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is merged (PR #24), and Tasks 4.2 and 4.3 are in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is merged (PR #24), and Tasks 4.2–4.4 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,64 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.4: semantic retrieval
+
+**Goal:** vector search over the user's live chunks with filters, a query-vector cache (D26), and clear reasons when it can't run (D27).
+
+**Done:**
+
+- **New `search/semantic.ts`:**
+  - `createSemanticSearch({ embeddings, cache, connection })` returns `semanticSearch(userId, query, { filters, limit })`, which gives `{ hits: [{ chunkId, documentId, score }], cachedQueryVector }`.
+  - `vectorFilter` scopes to the user, `live` and `embeddingModel`, plus type, tags (one `$eq` each) and collection.
+  - `SemanticUnavailableError` carries a reason (`unsupported`, `missing`, `outdated` or `building`) and a user-safe message.
+- **New `search/queryCache.ts`:** `QueryVectorCache` is an LRU with 500 entries and a 1-hour TTL, keyed by model and normalised query, storing frozen copies.
+- **`db/vectorIndex.ts`:**
+  - `embeddingModel` is added as a filter field;
+  - `vectorIndexState()` reports the index state;
+  - `isVectorSearchUnsupported` is exported.
+- **Docs:** AI_SEARCH "As implemented" notes, DATABASE and DECISIONS.
+
+**Tests:**
+
+- **`test/semantic-search.test.ts` (10 new, against Atlas Local):**
+  - nearest-first results with scores;
+  - another user's identical vector, a retired version and another model's vector are never returned;
+  - type, all-tags and collection filters, and the limit;
+  - cache reuse with no second embedding call;
+  - an empty query makes no call;
+  - a missing key is passed on;
+  - errors for an outdated index (wrong dimensions), a missing index, and plain MongoDB;
+  - `vectorFilter` shape.
+- **`test/query-cache.test.ts` (5 new):** LRU order, TTL, model separation and whitespace, frozen copies, validation.
+- **`test/vector-index.test.ts`:** the definition includes `embeddingModel`.
+
+**Changed files:**
+
+- `apps/server/src/{db/vectorIndex.ts, search/semantic.ts (new), search/queryCache.ts (new)}`
+- tests: `semantic-search.test.ts` (new), `query-cache.test.ts` (new), `vector-index.test.ts`
+- docs: `AI_SEARCH`, `DATABASE`, `DECISIONS`, `PHASE4_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems (one type-only import auto-fixed)
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 438: 566/566 passed
+                    # The first typecheck flagged a test helper type (exactOptionalPropertyTypes);
+                    # after the fix, that file was re-run: 10/10
+```
+
+**Known issues:**
+
+- **Run `pnpm db:indexes` again after this lands** (the new `embeddingModel` filter field). It recreates the vector index, and chunks don't change.
+- **Semantic quality with real Voyage embeddings is still unverified** (it needs the user's key), so the tests use fixed vectors.
+
+**Next exact task:**
+
+- **Task 4.5:** `POST /search`. That's shared Zod schemas, keyword, semantic and hybrid modes using `fuseRrf` and `capPerDocument`, snippets, the degraded hybrid response (D27), a rate limit, timings, and `GET /documents/:id/chunks/:chunkId`.
 
 ### 2026-12-24 — Task 4.3: keyword retrieval from MongoDB
 
