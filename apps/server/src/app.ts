@@ -16,6 +16,7 @@ import {
   type DocumentsEnv,
 } from "./modules/documents/document.routes";
 import { healthRouter, type ReadinessCheck } from "./modules/health/health.routes";
+import { searchRouter, type SearchRouterDeps } from "./modules/search/search.routes";
 
 export const JSON_BODY_LIMIT = "100kb";
 
@@ -27,10 +28,19 @@ export type AppDeps = {
   redis?: Redis;
   /** File storage and the ingestion queue used by the document endpoints. */
   documents: DocumentsDeps;
+  /** Semantic retrieval used by /search (keyword search needs only MongoDB). */
+  search: SearchRouterDeps;
 };
 
 /** Builds the Express app without listening, so tests can drive it with Supertest. */
-export function createApp({ env, logger, checkReadiness, redis, documents }: AppDeps): Express {
+export function createApp({
+  env,
+  logger,
+  checkReadiness,
+  redis,
+  documents,
+  search,
+}: AppDeps): Express {
   const app = express();
 
   app.set("trust proxy", env.TRUST_PROXY);
@@ -55,6 +65,7 @@ export function createApp({ env, logger, checkReadiness, redis, documents }: App
   api.use("/auth", authRouter(env, redis));
   api.use("/documents", documentsRouter(env, documents, redis));
   api.use("/collections", collectionsRouter());
+  api.use("/search", searchRouter(search, redis));
   app.use("/api", api);
 
   app.use(notFoundHandler);

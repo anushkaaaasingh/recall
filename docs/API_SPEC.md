@@ -184,6 +184,27 @@ Example response:
 
 The example values are illustrative, not benchmark results. Validate and cap `topK`. Always scope results to the authenticated user.
 
+**As implemented (Task 4.5).** Shared schemas live in `packages/shared/src/schemas/search.ts`.
+
+- **Request:**
+  - `query`: 1–500 characters after trimming.
+  - `mode`: `hybrid` (default), `keyword` or `semantic`.
+  - `filters`: `type` (any of), `tags` (all of), `collectionId`.
+  - `topK`: 1–50, default 10.
+  - Unknown fields are rejected.
+- **Response:** `{ results, meta }`.
+  - **Each result** is `{ chunkId, documentId, title, type, chunkIndex, pageStart?, pageEnd?, snippet: { text, highlights: [start, end][], truncatedStart, truncatedEnd }, score, ranks: { keyword?, semantic? } }`.
+  - **`score` depends on the mode** (BM25, cosine 0–1, or RRF) and is comparable only within one response.
+  - **`meta`** is `{ mode, degraded: ["semantic"]?, degradedReason?, candidatesCapped, timingsMs: { keyword?, semantic?, total } }`.
+- **Ranking:** hybrid fuses 50 candidates from each list with RRF (`k = 60`). Every mode keeps at most 3 passages per document.
+- **When semantic search can't run** (no vector index, plain MongoDB, no embedding key): `semantic` mode returns `503 SERVICE_UNAVAILABLE` with the reason. `hybrid` returns keyword results with `meta.degraded: ["semantic"]` and `degradedReason` (D27).
+- **Other errors and limits:**
+  - `400 VALIDATION_ERROR` for bad input, with field errors.
+  - Rate limit: 60 searches per user per minute, then `429 RATE_LIMITED`.
+- **Logging:** each search logs its mode, counts and timings, and never the query text.
+
+**`GET /documents/:id/chunks/:chunkId`** → `{ chunk: { id, documentId, chunkIndex, text, pageStart?, pageEnd? } }` gives the passage a result points to. Only a live chunk of the user's own document is returned. Anything else gets the same `404`.
+
 Optional:
 
 - `GET /search/history`
@@ -262,6 +283,7 @@ Use Zod (or a consistent schema validator) for body, params, and query validatio
 - `UNSUPPORTED_FILE_TYPE`
 - `PROCESSING_FAILED`
 - `RATE_LIMITED`
+- `SERVICE_UNAVAILABLE` (a required dependency isn't available, for example semantic search; added in Task 4.5)
 - `INTERNAL_ERROR`
 
 Do not return different responses that reveal whether another user's private document ID exists.

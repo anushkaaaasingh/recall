@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is merged (PR #24), and Tasks 4.2–4.4 are in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1–4.3 are merged (PRs #24–#26), and Tasks 4.4 and 4.5 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,61 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.5: search API
+
+**Goal:** `POST /search` with keyword, semantic and hybrid modes, filters, honest degradation (D27), rate limiting and timings. Also `GET /documents/:id/chunks/:chunkId` for the passage view.
+
+**Done:**
+
+- **New `packages/shared/src/schemas/search.ts`:** request, result, response and passage schemas. The shared `ERROR_CODES` gains `SERVICE_UNAVAILABLE`.
+- **New `apps/server/src/search/service.ts`:**
+  - `runSearch` handles each mode, with hybrid running both retrievers concurrently into `fuseRrf`;
+  - degraded hybrid output, and `SearchUnavailableError` for semantic mode;
+  - hydration loads chunks and titles again by `userId`, drops anything no longer live, then applies the per-document cap and builds snippets;
+  - timings and a log line without the query text.
+- **New `apps/server/src/modules/search/search.routes.ts`:** validation, auth, 60 per user per minute, and mapping 503.
+- **`document.routes.ts`:** new `GET /:id/chunks/:chunkId`.
+- **Wiring:** `app.ts` and `api.ts` connect `createSemanticSearch` to the configured embedding provider. A missing key degrades semantic search and doesn't stop the API. The test helper uses the real semantic search, which reports "unsupported" on mongodb-memory-server.
+- **Docs:** API_SPEC §5 "As implemented" and §9.
+
+**Tests:** `apps/server/test/search-api.test.ts` (22 new).
+
+- **Access:** auth required, and 9 validation cases including an unknown `userId` field.
+- **Keyword mode:** ranking, titles, highlighted snippets and timings; filters and `topK`; another user's library is never searched.
+- **When semantic search is unavailable:** `semantic` mode answers 503 with the reason, and `hybrid` returns keyword results marked degraded.
+- **Hybrid fusion:** RRF order and ranks with an injected semantic retriever.
+- **Defence in depth:** a retriever that returns another user's chunk shows nothing.
+- **Per-document cap:** 3 per document.
+- **Logging:** the log never contains the query text.
+- **Rate limit:** 60 then 429, counted per user.
+- **Passage endpoint:** 200 for your own; the same 404 for another user's, the wrong document, a bad id, a missing chunk or a retired chunk.
+
+**Changed files:**
+
+- `packages/shared/src/{errors.ts, index.ts, schemas/search.ts (new)}`
+- `apps/server/src/{app.ts, api.ts, search/service.ts (new), modules/search/search.routes.ts (new), modules/documents/document.routes.ts}`
+- tests: `test/helpers/app.ts`, `test/search-api.test.ts` (new)
+- docs: `API_SPEC`, `DECISIONS`, `PHASE4_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 460: 588/588 passed
+                    # Lint then flagged one `any` in a test assertion; after typing it, that file was re-run: 22/22
+```
+
+**Known issues:**
+
+- **No real-Atlas hybrid test yet.** Fusion is tested with an injected retriever, and the real `$vectorSearch` path is covered by Task 4.4's tests. Task 4.7's browser run uses Atlas Local end to end.
+
+**Next exact task:**
+
+- **Task 4.6:** search UI. That's the `/search` page with a mode switch, filters and result cards with highlights; the passage view at `/library/:id?chunk=…`; and loading, empty, error and degraded states.
 
 ### 2026-12-24 — Task 4.4: semantic retrieval
 

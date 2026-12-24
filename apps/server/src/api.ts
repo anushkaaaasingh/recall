@@ -2,7 +2,11 @@ import type { Server } from "node:http";
 import { createApp } from "./app";
 import { EnvValidationError, loadEnv } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
+import mongoose from "mongoose";
+import { createEmbeddingProvider } from "./ai/embeddings";
 import { createLogger } from "./lib/logger";
+import { QueryVectorCache } from "./search/queryCache";
+import { createSemanticSearch } from "./search/semantic";
 import { createIngestionEnqueuer, createIngestionQueue } from "./queue/ingestion";
 import { createRedis, isRedisReady } from "./queue/redis";
 import { createStorageCleanupEnqueuer, createStorageCleanupQueue } from "./queue/storageCleanup";
@@ -23,6 +27,13 @@ async function main(): Promise<void> {
   // names, session expiry),
   // so wait for them before accepting traffic.
   await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
+  // A missing embedding key doesn't stop the API: keyword search still works, and semantic
+  // search reports that it isn't set up (D27).
+  const semantic = createSemanticSearch({
+    embeddings: createEmbeddingProvider(env, logger),
+    cache: new QueryVectorCache(),
+    connection: mongoose.connection,
+  });
   const redis = createRedis(env.REDIS_URL, logger, "recall-api");
   const ingestionQueue = createIngestionQueue(redis);
   const cleanupQueue = createStorageCleanupQueue(redis);
@@ -36,6 +47,7 @@ async function main(): Promise<void> {
       enqueue: createIngestionEnqueuer(ingestionQueue),
       enqueueStorageCleanup: createStorageCleanupEnqueuer(cleanupQueue),
     },
+    search: { semantic },
     checkReadiness: async () => {
       const [mongoReady, redisReady] = await Promise.all([isMongoReady(), isRedisReady(redis)]);
       return mongoReady && redisReady;

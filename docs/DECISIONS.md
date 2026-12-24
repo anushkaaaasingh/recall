@@ -283,3 +283,10 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 
 - **`embeddingModel` is now a vector filter field, and every semantic query filters on it.** AI_SEARCH §4 says never to mix vectors from different models. A dimension change already forces a rebuild, but two models with the same dimension would otherwise be compared silently. Adding the field means one more `pnpm db:indexes` (the index is recreated, and chunks don't change).
 - **The index state is checked before querying**, and "ready" is cached for 30 seconds. Atlas returns an empty result, not an error, for a missing or building index, so without this check "not set up" would look like "nothing found". This is D27's "say so" rule applied at the retrieval layer. Task 4.5 maps `SemanticUnavailableError` and `EmbeddingError` to 503 or degraded hybrid results.
+
+## 2026-12-24 — Task 4.5 search API
+
+- **New error code `SERVICE_UNAVAILABLE` (503).** `semantic` mode can't fall back to anything without misleading the user (D27), and none of the existing codes fit "set up incorrectly or temporarily down".
+- **The per-document cap is applied after loading chunks, not inside fusion.** Chunks that stopped being live since retrieval are dropped first, so a deleted or reprocessed item can't use up one of a document's 3 slots. Each list asks for `topK × 3` candidates in single modes, and 50 each in hybrid, so the cap rarely leaves fewer than `topK` results.
+- **Snippets highlight every query term present, in every mode.** Semantic-only results can still contain the query's words, and highlighting them helps the user see why a passage matched. Nothing is highlighted that isn't really in the passage.
+- **Results are loaded again by `userId`.** Retrieval already filters by user, but the chunk and title lookups do too, so a bug in a retriever can't leak another user's passage (a test injects such a bug).
