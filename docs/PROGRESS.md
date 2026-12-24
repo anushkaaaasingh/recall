@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.5 are merged (PRs #16–#20), and Tasks 3.6 and 3.7 are in review
+- **Current phase:** Phase 3 (Week 3) is code complete and verified here (PRs #16–#22). Two checks are waiting on the user's machine (a real Voyage key and real websites). The Week 4 plan (`docs/PHASE4_PLAN.md`) is waiting for approval
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,49 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.8: Week 3 verification and Week 4 plan
+
+**Goal:** prove the Week 3 exit criteria on a fresh clone, and propose Week 4.
+
+**Done:**
+
+- **Fresh clone of `main` (`40e775d`):** every check passes, and the browser run and direct MongoDB checks pass. Details are in `PHASE3_PLAN.md` §3.8.
+- **New `pnpm smoke:embeddings`** (`apps/server/src/scripts/embeddingSmoke.ts`):
+  - embeds three fixed sentences (never user data) with the configured provider;
+  - prints only the model, dimensions, time and two similarity scores;
+  - fails if the dimensions are wrong, or if Voyage scores the unrelated sentence higher.
+- **New `docs/PHASE4_PLAN.md`:** Week 4 search, with tasks 4.1–4.7 and decisions D23–D29.
+
+**Commands run:**
+
+```bash
+git clone … && pnpm install --frozen-lockfile
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 373: 501/501 passed
+                    # The first run failed because the workspace's Redis, Docker and Atlas Local had stopped;
+                    # it passed after restarting them, with no code changes.
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+pnpm db:indexes     # 6 models' indexes; vector index "created"
+pnpm smoke:embeddings   # test provider: OK. No key: exits 1 with "Search indexing isn't set up…"
+```
+
+**Known issues:**
+
+- **Real Voyage embeddings and real public websites aren't verified yet.** Both need the user's machine. Steps:
+  1. `docker compose up -d`.
+  2. Put `VOYAGE_API_KEY` in `.env`.
+  3. Run `pnpm db:indexes`, then `pnpm smoke:embeddings`.
+  4. Run `pnpm dev:server`, `pnpm dev:worker` and `pnpm dev:web`.
+  5. Add 2 articles and 2 PDFs, and confirm they reach Ready.
+- **The workspace's services stop periodically**, so CI is the reliable signal.
+
+**Next exact task:**
+
+- **After approval of D23–D29:** Task 4.1, BM25 core (`apps/server/src/search/bm25.ts`) with unit tests.
 
 ### 2026-12-24 — Task 3.7: processing status in the UI
 

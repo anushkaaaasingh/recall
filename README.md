@@ -50,6 +50,8 @@ docker compose up -d          # MongoDB (Atlas Local) :27017, Redis :6379, S3 te
 pnpm db:indexes               # create MongoDB indexes and the vector search index (safe to re-run)
 ```
 
+With `VOYAGE_API_KEY` set in `.env`, `pnpm smoke:embeddings` makes one small real call (three fixed sentences) and checks the key, model and dimensions.
+
 Run `pnpm db:indexes` again after changing `EMBEDDING_DIMENSIONS`, and once against the production database after each deploy that adds indexes.
 
 ### Run the API
