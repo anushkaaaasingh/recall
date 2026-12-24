@@ -10,7 +10,8 @@
     "start": "node --enable-source-maps dist/api.js",
     "start:worker": "node --enable-source-maps dist/worker.js",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:indexes": "tsx --env-file-if-exists=../../.env src/scripts/dbIndexes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1195.0",

@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.4 are merged (PRs #16–#19), and Task 3.5 is in review
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1–3.5 are merged (PRs #16–#20), and Task 3.6 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,67 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.6: indexes, corpus stats and filter copies
+
+**Goal:**
+
+- A queryable vector index.
+- BM25 corpus statistics.
+- Chunk filter fields that stay correct after edits.
+
+**Done:**
+
+- **`db/vectorIndex.ts`:** `ensureVectorIndex(connection, dimensions)` creates, leaves unchanged, or drops and recreates `chunk_embedding`, then waits until it's queryable. Plain MongoDB gets a clear unsupported error.
+- **`scripts/dbIndexes.ts` and `pnpm db:indexes`:** all Mongoose indexes plus the vector index.
+- **`modules/chunks/corpusStats.ts`:** the `CorpusStats` model, `applyCorpusDelta`, `getCorpusStats` and `recomputeCorpusStats`.
+- **Worker:** the swap now returns the "before" image. It applies the stats delta, and copies current tags and collections onto the new chunks. `Document.indexedLength` is new.
+- **Routes:** PATCH copies tags and collections to chunks, collection delete pulls it from chunks, and document delete subtracts its stats.
+- **CI:** an Atlas Local service container and `TEST_ATLAS_URI`.
+- **README:** `pnpm db:indexes` and the test infrastructure note.
+
+**Tests:**
+
+- **`test/vector-index.test.ts` (4 tests), against Atlas Local:**
+  - the definition;
+  - create, then unchanged, then a dimension change recreating the index;
+  - a real `$vectorSearch` with user and type pre-filters (Bob never sees Ada's chunks);
+  - plain MongoDB gives an unsupported error.
+- **`test/ingestion-pipeline.test.ts` (+4):**
+  - stats are added for the owner only;
+  - reprocessing replaces counts instead of adding to them;
+  - the recompute repairs drift and ignores abandoned versions;
+  - edits made during processing are copied to the chunks.
+- **`test/documents-library.test.ts` (+3):** PATCH copies to chunks, collection delete pulls from chunks, and delete subtracts stats.
+
+**Changed files:**
+
+- `apps/server/src/{db/vectorIndex.ts, scripts/dbIndexes.ts, modules/chunks/corpusStats.ts, modules/documents/{document.model,document.routes}.ts, modules/collections/collection.routes.ts, worker/ingestionProcessor.ts}`
+- `apps/server/package.json`, root `package.json` (`db:indexes`), `.github/workflows/ci.yml`, `README.md`
+- tests: `vector-index.test.ts` (new), `ingestion-pipeline.test.ts`, `documents-library.test.ts`
+- docs: `DATABASE`, `DECISIONS`, `PHASE3_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 372: 490/490 passed
+MONGODB_URI=mongodb://127.0.0.1:27017/recall-smoke?directConnection=true REDIS_URL=redis://127.0.0.1:6379 pnpm db:indexes
+                    # 6 models' indexes ready; vector index "created" (1024 dims); second run "unchanged"
+```
+
+**Known issues:**
+
+- `pnpm db:indexes` loads the worker env, so it also needs `REDIS_URL` set, even though it doesn't use Redis.
+- Corpus stats can drift by one document's counts if the worker crashes between the swap and the stats update. `recomputeCorpusStats` repairs it. It isn't scheduled; it can be added to a maintenance job if drift is ever seen.
+
+**Next exact task:**
+
+- Task 3.7: real processing UI. That means stage text, polling while items are queued or processing, failure reasons with a Retry button, and page and chunk counts.
 
 ### 2026-12-24 — Task 3.5: ingestion pipeline and retry
 
