@@ -95,11 +95,36 @@ Indexes:
 - `{ documentId: 1, ingestVersion: 1, chunkIndex: 1 }` unique. This replaces the earlier `{ userId, documentId, chunkIndex }`, which couldn't hold two versions during a reprocess.
 - `{ userId: 1, documentId: 1 }`.
 - `{ userId: 1, "terms.t": 1 }` (multikey) for BM25 candidate lookup.
-- The Atlas Vector Search index on `embedding` with filter fields comes in Task 3.6.
+- Atlas Vector Search index `chunk_embedding` (Task 3.6, created by `pnpm db:indexes`):
+  - a `vector` field on `embedding` with `numDimensions = EMBEDDING_DIMENSIONS` and `cosine` similarity;
+  - `filter` fields `userId`, `documentId`, `ingestVersion`, `type`, `tags` and `collectionIds`.
+  - It is dropped and recreated when the dimensions change.
 
 **Live chunks:** `Document.indexedVersion` names the version whose chunks are searchable. The worker writes the new version's chunks first, then sets `status: "ready"` and `indexedVersion` in one conditional update (`activeVersion` must still match), and only then deletes other versions. Searches must keep only chunks with `ingestVersion === indexedVersion`. That way a half-written or abandoned version is never visible, and the previous version stays searchable while a new one is built.
 
-`Document` also gained `indexedVersion`, `chunkCount`, `embeddingModel` and `canonicalUrl` (links).
+`Document` also gained `indexedVersion`, `chunkCount`, `indexedLength` (the sum of live chunk lengths), `embeddingModel` and `canonicalUrl` (links).
+
+**Copies stay in sync (Task 3.6):**
+
+- `PATCH /documents/:id` copies changed `tags` and `collectionIds` to all of the document's chunks.
+- Deleting a collection `$pull`s it from chunks as well as from documents.
+- The worker copies the document's current values onto its chunks right after the swap, so edits made while processing aren't lost.
+
+### 3.1 CorpusStats (`corpus_stats`)
+
+```ts
+type CorpusStats = {
+  _id: ObjectId;
+  userId: ObjectId;
+  chunkCount: number;
+  totalLength: number;
+  updatedAt: Date;
+};
+```
+
+- One document per user (`userId` unique): BM25's `N` and `avgdl = totalLength / chunkCount` over that user's live chunks (D21).
+- When a document becomes ready, the worker applies `new − previous live` (the previous values come from the swap's "before" image). Deleting a document subtracts its live counts.
+- `recomputeCorpusStats(userId)` rebuilds the stats from live chunks, in case a crash between a swap and its update caused drift.
 
 Do not put unbounded full-text data into Redis. Store chunks in MongoDB or a suitable dedicated store.
 

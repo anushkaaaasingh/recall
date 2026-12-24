@@ -22,6 +22,7 @@ import {
 } from "../ingestion/text";
 import { readToBuffer } from "../lib/streams";
 import { ChunkModel } from "../modules/chunks/chunk.model";
+import { applyCorpusDelta } from "../modules/chunks/corpusStats";
 import { DocumentModel, type DocumentRecord } from "../modules/documents/document.model";
 import { ingestionJobSchema, type IngestionJobData } from "../queue/ingestion";
 import type { StorageProvider } from "../storage/storage";
@@ -168,20 +169,38 @@ export function createIngestionProcessor(deps: IngestionProcessorDeps) {
         await ChunkModel.insertMany(rows.slice(i, i + CHUNK_INSERT_BATCH), { ordered: true });
       }
 
-      // The swap: one conditional update makes this version live.
-      const swapped = await DocumentModel.updateOne(current, {
-        $set: {
-          status: "ready",
-          indexedVersion: version,
-          chunkCount: rows.length,
-          embeddingModel: embeddings.model,
-          processedAt: new Date(),
-          ...(extracted.pageCount !== undefined ? { pageCount: extracted.pageCount } : {}),
-          ...(extracted.canonicalUrl ? { canonicalUrl: extracted.canonicalUrl } : {}),
+      // The swap: one conditional update makes this version live. "before" gives the previous
+      // live version's size, so the BM25 corpus stats can be adjusted by the difference.
+      const totalLength = rows.reduce((sum, row) => sum + row.length, 0);
+      const previous = await DocumentModel.findOneAndUpdate(
+        current,
+        {
+          $set: {
+            status: "ready",
+            indexedVersion: version,
+            chunkCount: rows.length,
+            indexedLength: totalLength,
+            embeddingModel: embeddings.model,
+            processedAt: new Date(),
+            ...(extracted.pageCount !== undefined ? { pageCount: extracted.pageCount } : {}),
+            ...(extracted.canonicalUrl ? { canonicalUrl: extracted.canonicalUrl } : {}),
+          },
+          $unset: { processingStage: "", processingError: "" },
         },
-        $unset: { processingStage: "", processingError: "" },
+        { returnDocument: "before" },
+      ).lean<DocumentRecord>();
+      if (!previous) throw new StaleJobError();
+
+      const hadLive = previous.indexedVersion != null;
+      await applyCorpusDelta(userId, {
+        chunkCount: rows.length - (hadLive ? (previous.chunkCount ?? 0) : 0),
+        totalLength: totalLength - (hadLive ? (previous.indexedLength ?? 0) : 0),
       });
-      if (swapped.matchedCount === 0) throw new StaleJobError();
+      // Tags or collections may have been edited while this version was built.
+      await ChunkModel.updateMany(
+        { documentId, userId, ingestVersion: version },
+        { $set: { tags: previous.tags, collectionIds: previous.collectionIds } },
+      );
 
       // A title found in the source replaces one the server chose, never one the user typed.
       if (extracted.title) {
