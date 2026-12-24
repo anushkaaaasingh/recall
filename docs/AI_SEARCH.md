@@ -71,6 +71,18 @@ Where:
 
 Decide and document tokenisation, case normalisation, punctuation handling, and stop-word treatment. Add unit tests for term frequency, document length normalisation, rare/common terms, empty query, and empty corpus.
 
+**As implemented (Task 4.1, `apps/server/src/search/bm25.ts`, decision D23):**
+
+- **Parameters:** `k1 = 1.2` and `b = 0.75`, validated (`k1 ≥ 0`, `0 ≤ b ≤ 1`).
+- **IDF** is Lucene's non-negative form, `ln(1 + (N − n + 0.5) / (n + 0.5))`. `n` is clamped to `[0, N]` in case the stored stats drift slightly.
+- **Corpus:** each user's own live chunks. `N` and `avgdl` come from `CorpusStats`, and `n(t)` is counted per query.
+- **Tokenisation** is shared with indexing (`ingestion/text/tokenize.ts`): NFKC, lower case, apostrophes dropped inside words, Unicode letter/digit runs, a short stop-word list, and no stemming. Query terms are de-duplicated.
+- **Edge cases:** an empty query (or stop words only) and an empty corpus return no results. A chunk with no length data is scored without length normalisation.
+- **Complexity:**
+  - Scoring `c` candidates for `q` distinct terms is `O(c · q · log m)` (binary search in each chunk's sorted term list of up to `m` terms).
+  - Top-K selection (`search/topK.ts`, a bounded min-heap) is `O(c · log k)` time and `O(k)` space, instead of `O(c log c)` for a full sort.
+  - Ties are broken by chunk id, so results are deterministic.
+
 ## 6. Semantic retrieval
 
 - Embed the query using the same embedding model as indexed chunks.

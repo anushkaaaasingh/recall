@@ -256,3 +256,17 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Retry appears only where it can help.** Failures caused by the saved input itself (a password-protected or unreadable PDF, a scanned PDF with no text, a file too large, a blocked address) fail the same way every time. The UI keeps the reason but shows no Retry for them, and the API refuses them with 409, so a script can't burn embedding calls on them. Website errors stay retryable, because the site can change.
 - **The stage text maps the worker's real `processingStage`.** An unknown stage shows "Processing…", never an invented step or a percentage.
 - **Small fix outside the task:** the app header overflowed by 8px at phone width since Collections was added in Week 2. It now wraps. I checked it at 390px and 320px.
+
+## 2026-12-24 — Week 4 plan approved (D23–D29)
+
+The user replied "ok" right after being asked to approve or change the Week 4 plan. That was taken as approval of every recommendation in `docs/PHASE4_PLAN.md`, and they were told this reading so they could correct it:
+
+- D23 BM25 `k1 = 1.2`, `b = 0.75`, Lucene IDF.
+- D24 a `live` flag on chunks.
+- D25 RRF `k = 60`, 50 candidates per list, at most 3 passages per document.
+- D26 in-process LRU for query vectors.
+- D27 say so when semantic search is unavailable.
+- D28 highlight offsets, not HTML.
+- D29 defer search history.
+
+**Task 4.1:** BM25 and top-K are pure functions with no database access. Retrieval (Task 4.3) supplies the candidates and statistics, so the ranking maths is unit-tested on its own.
