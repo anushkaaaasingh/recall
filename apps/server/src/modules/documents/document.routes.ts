@@ -10,15 +10,17 @@ import {
   type Paginated,
 } from "@recall/shared";
 import { Router, type Request } from "express";
-// `connection` isn't detectable as a named ESM export of mongoose's CommonJS build.
-import mongoose, { trusted, type QueryFilter, type UpdateQuery } from "mongoose";
+import type { Redis } from "ioredis";
+import { trusted, type QueryFilter, type UpdateQuery } from "mongoose";
 import type { Env } from "../../config/env";
-import { validationError } from "../../lib/errors";
+import { AppError, validationError } from "../../lib/errors";
 import { parseInput, sendSuccess } from "../../lib/http";
+import { createRateLimiter } from "../../middleware/rateLimit";
 import { getAuth, requireAuth } from "../../middleware/requireAuth";
 import type { EnqueueIngestion } from "../../queue/ingestion";
 import type { EnqueueStorageCleanup } from "../../queue/storageCleanup";
 import type { StorageProvider } from "../../storage";
+import { ChunkModel } from "../chunks/chunk.model";
 import {
   DocumentModel,
   toDocumentDetail,
@@ -27,7 +29,6 @@ import {
 } from "./document.model";
 import {
   assertOwnedCollections,
-  CHUNKS_COLLECTION,
   duplicateUrlError,
   enqueueOrMarkFailed,
   escapeRegex,
@@ -61,7 +62,7 @@ function declaredLength(req: Request): number | undefined {
   return Number(header);
 }
 
-export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps): Router {
+export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: Redis): Router {
   const router = Router();
   const maxBytes = env.MAX_UPLOAD_MB * 1024 * 1024;
 
@@ -238,6 +239,43 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps): Router 
     sendSuccess(res, { document: toDocumentDetail(result) });
   });
 
+  // Retry for failed items (Task 3.5). Each retry re-runs extraction and paid embedding calls,
+  // so it is limited per user, not per IP.
+  const reprocessLimiter = createRateLimiter({
+    name: "reprocess",
+    limit: 30,
+    windowMinutes: 60,
+    redis,
+    perUser: true,
+    message: "Too many retries. Please wait a while and try again.",
+  });
+  router.post("/:id/reprocess", reprocessLimiter, async (req, res) => {
+    const { userId } = getAuth(req);
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    const existing = await findOwnedDocument(userId, id);
+    if (existing.status !== "failed") {
+      throw new AppError(409, "CONFLICT", "Only items that failed to process can be retried.");
+    }
+    // Conditional on the state we checked, so two quick clicks start one new version.
+    const updated = await DocumentModel.findOneAndUpdate(
+      { _id: existing._id, userId, status: "failed", activeVersion: existing.activeVersion },
+      {
+        $set: { status: "queued" },
+        $unset: { processingStage: "", processingError: "" },
+        $inc: { activeVersion: 1 },
+      },
+      { returnDocument: "after" },
+    )
+      .select("+noteText")
+      .lean<DocumentRecord>();
+    if (!updated) {
+      throw new AppError(409, "CONFLICT", "Only items that failed to process can be retried.");
+    }
+    sendSuccess(res, {
+      document: toDocumentDetail(await enqueueOrMarkFailed(updated, deps.enqueue, req.log)),
+    });
+  });
+
   router.delete("/:id", async (req, res) => {
     const { userId } = getAuth(req);
     const existing = await findOwnedDocument(userId, req.params.id);
@@ -249,9 +287,7 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps): Router 
     if (!deleted) throw documentNotFound(); // deleted concurrently
 
     // Derived data. Collection membership lives on the document, so it is already gone.
-    await mongoose.connection
-      .collection(CHUNKS_COLLECTION)
-      .deleteMany({ documentId: deleted._id, userId: deleted.userId });
+    await ChunkModel.deleteMany({ documentId: deleted._id, userId: deleted.userId });
 
     if (deleted.storageKey) {
       const cleanup = {

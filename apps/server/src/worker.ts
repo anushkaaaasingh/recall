@@ -1,4 +1,6 @@
 import { Worker } from "bullmq";
+import { createEmbeddingProvider } from "./ai/embeddings";
+import { DEFAULT_EXTRACTION_LIMITS } from "./ingestion/extractors";
 import { EnvValidationError, loadWorkerEnv } from "./config/env";
 import { connectMongo, disconnectMongo } from "./db/mongo";
 import { createLogger } from "./lib/logger";
@@ -21,13 +23,23 @@ async function main(): Promise<void> {
   await connectMongo(env.MONGODB_URI, logger);
   const connection = createRedis(env.REDIS_URL, logger, "recall-worker");
 
+  const storage = createStorage(env);
+  const embeddings = createEmbeddingProvider(env, logger);
   const worker = new Worker<IngestionJobData, IngestionResult>(
     INGESTION_QUEUE,
-    createIngestionProcessor(logger),
+    createIngestionProcessor({
+      logger,
+      storage,
+      embeddings,
+      chunkOptions: {
+        targetChars: env.CHUNK_TARGET_CHARS,
+        overlapChars: env.CHUNK_OVERLAP_CHARS,
+        maxChars: env.CHUNK_MAX_CHARS,
+      },
+      limits: { ...DEFAULT_EXTRACTION_LIMITS, maxPages: env.PDF_MAX_PAGES },
+    }),
     { connection, concurrency: env.WORKER_CONCURRENCY },
   );
-
-  const storage = createStorage(env);
   const cleanupWorker = new Worker<StorageCleanupJobData>(
     STORAGE_CLEANUP_QUEUE,
     createStorageCleanupProcessor(storage, logger),
@@ -63,7 +75,18 @@ async function main(): Promise<void> {
     logger.error({ error: err.message }, "Worker error");
   });
   await Promise.all([worker.waitUntilReady(), cleanupWorker.waitUntilReady()]);
-  logger.info({ queue: INGESTION_QUEUE, concurrency: env.WORKER_CONCURRENCY }, "Worker started");
+  logger.info(
+    {
+      queue: INGESTION_QUEUE,
+      concurrency: env.WORKER_CONCURRENCY,
+      embeddings: {
+        provider: embeddings.name,
+        model: embeddings.model,
+        dimensions: embeddings.dimensions,
+      },
+    },
+    "Worker started",
+  );
 
   let shuttingDown = false;
   const shutdown = (signal: string) => {
