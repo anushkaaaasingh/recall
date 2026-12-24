@@ -1,6 +1,6 @@
 # Recall — Phase 3 Plan (Week 3: Processing and indexing)
 
-**Status:** Approved 2026-12-24 (all recommendations, D16–D22). In progress: 3.1 (PR #16) and 3.2 (PR #17) merged, 3.3 in review.
+**Status:** Approved 2026-12-24 (all recommendations, D16–D22). In progress: 3.1–3.3 merged (PRs #16–#18), 3.4 in review.
 **Date:** 2026-12-24
 **Builds on:** Week 2 (library, queue, worker, storage), `docs/ROADMAP.md` Week 3, `docs/AI_SEARCH.md` §2–5, and gaps 1–6 in `docs/PHASE1_PLAN.md` §2.
 
@@ -105,7 +105,7 @@ A small sample library (2 PDFs, 2 public pages, 2 notes), each reaching `ready` 
 
 ## New environment variables
 
-`EMBEDDING_PROVIDER` (`voyage` | `test`; `test` refused in production), `VOYAGE_API_KEY`, `EMBEDDING_MODEL` (default `voyage-4-lite`), `EMBEDDING_DIMENSIONS` (default 1024), `CHUNK_TARGET_CHARS` / `CHUNK_OVERLAP_CHARS` / `CHUNK_MAX_CHARS`, `PDF_MAX_PAGES`, `URL_FETCH_TIMEOUT_MS`, `URL_FETCH_MAX_BYTES`.
+`EMBEDDING_PROVIDER` (`voyage` | `test`; `test` refused in production), `VOYAGE_API_KEY`, `VOYAGE_BASE_URL` (default `https://ai.mongodb.com/v1`, added in 3.4), `EMBEDDING_MODEL` (default `voyage-4-lite`), `EMBEDDING_DIMENSIONS` (default 1024), `CHUNK_TARGET_CHARS` / `CHUNK_OVERLAP_CHARS` / `CHUNK_MAX_CHARS`, `PDF_MAX_PAGES`, `URL_FETCH_TIMEOUT_MS`, `URL_FETCH_MAX_BYTES`.
 
 ## Decisions needing approval
 

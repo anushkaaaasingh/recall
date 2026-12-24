@@ -64,6 +64,18 @@ const baseEnvShape = {
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,
   S3_FORCE_PATH_STYLE: z.stringbool().default(false),
+  // Embeddings (D16, D19). Both processes need them: the worker for chunks, the API for queries.
+  EMBEDDING_PROVIDER: z.enum(["voyage", "test"]).default("voyage"),
+  EMBEDDING_MODEL: z.string().trim().min(1).default("voyage-4-lite"),
+  EMBEDDING_DIMENSIONS: z.coerce
+    .number()
+    .int()
+    .refine((n) => [256, 512, 1024, 2048].includes(n), "Must be 256, 512, 1024 or 2048.")
+    .default(1024),
+  VOYAGE_API_KEY: optionalString,
+  VOYAGE_BASE_URL: z
+    .url({ protocol: /^https$/, error: "Must be an https URL." })
+    .default("https://ai.mongodb.com/v1"),
 };
 
 type StorageEnv = {
@@ -74,6 +86,19 @@ type StorageEnv = {
   S3_ACCESS_KEY_ID?: string | undefined;
   S3_SECRET_ACCESS_KEY?: string | undefined;
 };
+
+function refineEmbeddings(
+  env: { NODE_ENV: string; EMBEDDING_PROVIDER: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.NODE_ENV === "production" && env.EMBEDDING_PROVIDER === "test") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["EMBEDDING_PROVIDER"],
+      message: 'The "test" provider has no semantic understanding and is refused in production.',
+    });
+  }
+}
 
 function refineStorage(env: StorageEnv, ctx: z.RefinementCtx): void {
   if (env.NODE_ENV === "production" && env.STORAGE_DRIVER !== "s3") {
@@ -115,6 +140,7 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);
+    refineEmbeddings(env, ctx);
     if (env.NODE_ENV === "production" && env.CLIENT_ORIGIN.some((o) => !o.startsWith("https://"))) {
       ctx.addIssue({
         code: "custom",
@@ -136,7 +162,10 @@ export const workerEnvSchema = z
     ...baseEnvShape,
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
   })
-  .superRefine(refineStorage);
+  .superRefine((env, ctx) => {
+    refineStorage(env, ctx);
+    refineEmbeddings(env, ctx);
+  });
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 

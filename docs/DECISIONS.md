@@ -191,3 +191,22 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
   - The charset is taken from the header, then `<meta charset>`, then UTF-8.
   - Pages with under 50 characters of text fail with `URL_NO_CONTENT` (JavaScript-only apps, login walls). No headless browser, per the MVP scope.
 - **The dev container can't reach most public websites**, so these tests use a local HTTP server with an injected resolver. A real-site check runs in the Task 3.8 browser verification.
+
+## 2026-12-24 — Task 3.4 embedding provider
+
+- **The interface follows ARCHITECTURE §7:** `embedDocuments(texts)` and `embedQuery(text)`. Each provider also exposes `name`, `model` and `dimensions`, so chunks can record which model made their vectors.
+- **New `VOYAGE_BASE_URL`, defaulting to `https://ai.mongodb.com/v1`.** Voyage AI is now part of MongoDB, and keys created in Atlas use that host. Older Voyage dashboard keys use `https://api.voyageai.com/v1`. Both serve the same `/embeddings` API ([MongoDB API reference](https://www.mongodb.com/docs/api/doc/atlas-embedding-and-reranking-api/operation/operation-createembedding)). It must be https.
+- **Request shape:**
+  - `input_type` is `document` for chunks and `query` for searches, as Voyage recommends for retrieval.
+  - `output_dimension` comes from `EMBEDDING_DIMENSIONS` (256/512/1024/2048, default 1024).
+  - `truncation: false`, so over-long input fails instead of being silently cut. Chunks are at most 2,400 characters, far below the 32k-token context.
+- **Batching:** at most 128 inputs and about 100k estimated tokens (characters ÷ 3) per request. Voyage allows 1,000 inputs and 1M tokens for voyage-4-lite, but smaller batches make each retry cheaper.
+- **Retries:**
+  - Up to 4 retries for 429, 5xx, network errors and timeouts (30 s per request).
+  - The delay uses full jitter (random up to 500 ms × 2ⁿ, capped at 20 s). A `Retry-After` header (seconds or a date, capped at 60 s) takes priority.
+  - 400, 401 and 403 are never retried.
+- **Responses are validated:** they must have the expected shape, every index exactly once, and exactly `EMBEDDING_DIMENSIONS` numbers per vector. Anything else is `EMBEDDING_BAD_RESPONSE`, never a silently mismatched vector.
+- **Secrets and text stay out of logs.** Provider error bodies are discarded unread, because they can echo input. Retry logs record attempt, delay, status and batch size only. A test captures the log output and checks that the key and the text never appear in it.
+- **No key means items fail clearly (D19):**
+  - Without `VOYAGE_API_KEY`, the app still starts, and items fail with `EMBEDDINGS_NOT_CONFIGURED`.
+  - `EMBEDDING_PROVIDER=test` is a deterministic feature-hashing provider (`recall-test-hash-v1`) for tests and CI. Env validation refuses it in production.
