@@ -17,12 +17,12 @@ export function AppShell() {
         Skip to content
       </a>
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-4 sm:gap-6">
             <Link to="/" className="text-lg font-bold tracking-tight text-ink">
               Recall
             </Link>
-            <nav aria-label="Main" className="flex items-center gap-4 text-sm font-medium">
+            <nav aria-label="Main" className="flex items-center gap-3 text-sm font-medium sm:gap-4">
               {[
                 { to: "/", label: "Dashboard", end: true },
                 { to: "/library", label: "Library", end: false },

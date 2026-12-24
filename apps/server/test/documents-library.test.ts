@@ -440,7 +440,7 @@ describe("POST /api/documents/:id/reprocess", () => {
   const fail = (id: string) =>
     DocumentModel.updateOne(
       { _id: id },
-      { $set: { status: "failed", processingError: { code: "NO_TEXT_FOUND", message: "m" } } },
+      { $set: { status: "failed", processingError: { code: "PROCESSING_FAILED", message: "m" } } },
     );
 
   it("queues a failed item again as a new version", async () => {
@@ -457,6 +457,18 @@ describe("POST /api/documents/:id/reprocess", () => {
     expect(doc?.activeVersion).toBe(1);
     const jobs = await queue.getJobs(["waiting"]);
     expect(jobs.map((j) => j.data)).toEqual([{ documentId: id, userId: ada.id, version: 1 }]);
+  });
+
+  it("refuses failures that a retry can't fix", async () => {
+    const id = await note(app, ada);
+    await DocumentModel.updateOne(
+      { _id: id },
+      { $set: { status: "failed", processingError: { code: "PDF_ENCRYPTED", message: "m" } } },
+    );
+    const res = await as(app, ada).post(`/api/documents/${id}/reprocess`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/Retrying won't help/);
+    expect((await DocumentModel.findById(id).lean())?.activeVersion).toBe(0);
   });
 
   it("refuses items that haven't failed", async () => {
