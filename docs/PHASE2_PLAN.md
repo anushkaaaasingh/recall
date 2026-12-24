@@ -1,6 +1,6 @@
 # Recall — Phase 2 Plan (Week 2: Library and ingestion entry points)
 
-**Status:** Proposal, awaiting approval. Nothing here is implemented.
+**Status:** Complete. Approved 2026-12-21, implemented in PRs #7–#14, verified 2026-12-24 (Task 2.8, below).
 **Date:** 2026-12-19
 **Builds on:** Phase 1 (auth, server and web foundations), `docs/ROADMAP.md` Week 2, gaps 2–5, 11–15 and 20 in `docs/PHASE1_PLAN.md` §2.
 
@@ -10,11 +10,11 @@ A signed-in user can add a PDF, a URL or a note, see it appear immediately in th
 
 ### Week 2 exit criteria (ROADMAP, made testable)
 
-- [ ] User can add a PDF, URL or note, and it is listed at once with status `queued`.
-- [ ] Every document and collection read, write and delete is scoped to the owner. Another user's id returns `404`, identical to a missing id.
-- [ ] A BullMQ job (document id + user id only) is enqueued per item, and the worker process consumes it and verifies ownership.
-- [ ] Oversized, non-PDF or disguised files fail with `FILE_TOO_LARGE` / `UNSUPPORTED_FILE_TYPE`, and nothing is stored.
-- [ ] Lint, typecheck and tests pass in CI; docs and PROGRESS are updated.
+- [x] User can add a PDF, URL or note, and it is listed at once with status `queued`. _Browser check on a fresh clone: all three show as Queued in the library right after saving._
+- [x] Every document and collection read, write and delete is scoped to the owner. Another user's id returns `404`, identical to a missing id. _Server isolation tests on every route. Browser check: a second user's GET, PATCH and DELETE on the first user's note and collection returned 404 each, using their collection id on create returned 400, and the UI showed "Item not found"._
+- [x] A BullMQ job (document id + user id only) is enqueued per item, and the worker process consumes it and verifies ownership. _Worker log: 3 × "Ingestion job recorded" for 3 items. All three documents have `processingStage: awaiting-extraction` in MongoDB. Ownership is covered by `ingestion.test.ts`._
+- [x] Oversized, non-PDF or disguised files fail with `FILE_TOO_LARGE` / `UNSUPPORTED_FILE_TYPE`, and nothing is stored. _Browser check with `MAX_UPLOAD_MB=1`: a 2 MB PDF got 413, a random-bytes `.pdf` got 415, and a `.txt` was refused before upload. Exactly 1 file (the valid PDF) was on disk afterwards._
+- [x] Lint, typecheck and tests pass in CI; docs and PROGRESS are updated. _CI was green on every PR. A fresh clone of `main` at `1dddb29` passed install, format, lint, typecheck, 316/316 tests, build and the dist check._
 
 ## Data model changes (vs `DATABASE.md`)
 

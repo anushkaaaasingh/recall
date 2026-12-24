@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.6 merged; Task 2.7 part A in PR #13, part B in PR #14
-- **Last updated:** 2026-12-22
-- **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
+- **Current phase:** Phase 2 (Week 2) complete. The Week 3 plan (`docs/PHASE3_PLAN.md`) is awaiting approval
+- **Last updated:** 2026-12-24
+- **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -27,6 +27,56 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 2.8: Week 2 verification and checkpoint
+
+**Goal:**
+
+- Prove the Week 2 exit criteria on a fresh clone and plan Week 3.
+
+**Done:**
+
+- Fresh clone of `main` at `1dddb29`.
+- Every exit criterion in `PHASE2_PLAN.md` ticked with its evidence.
+- Secret scan of the full git history.
+- `docs/PHASE3_PLAN.md` written: extraction, chunking, embeddings, and decisions D16–D22.
+
+**Commands run (fresh clone):**
+
+```bash
+pnpm install --frozen-lockfile   # ok
+pnpm format:check                # clean
+pnpm lint                        # 0 problems
+pnpm typecheck                   # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                                 # shared 60, web 58, server 198: 316/316 passed
+                                 # (the first run had 32 storage tests skipped because the dev container's
+                                 #  S3 test server had stopped; restarting it gave 198/198)
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+git log -p --all | grep -E "AKIA…|sk-…|ghp_…|PRIVATE KEY|credentialed mongodb+srv/redis URLs|xox…"   # no matches
+```
+
+Browser verification (Playwright, built API and worker from the fresh clone, Vite, Atlas Local, Redis, `MAX_UPLOAD_MB=1`): 8 of 8 checks passed.
+
+1. PDF, URL and note listed at once as Queued.
+2. A 2 MB PDF got 413.
+3. A random-bytes `.pdf` got 415.
+4. A `.txt` was refused before upload.
+5. The second user's library doesn't list the first user's items.
+6. The second user sees "Item not found" for the first user's item.
+7. The second user gets 404/404/404 on GET/PATCH/DELETE of the first user's note.
+8. The second user gets 404/404/404 on the first user's collection, and 400 when using it on create.
+
+The worker logged 3 × "Ingestion job recorded". MongoDB shows all three with `processingStage: awaiting-extraction`, and exactly 1 file is stored.
+
+**Known issues:**
+
+- No per-user rate limit on document writes yet (Week 5 hardening).
+- The dev container's Docker daemon stops from time to time. This affects only this environment, and CI is unaffected.
+
+**Next exact task:**
+
+- After approval of `PHASE3_PLAN.md` (D16–D22): Task 3.1, text primitives (`cleanText`, `chunkText`, `tokenize`) with tests.
 
 ### 2026-12-22 — Task 2.7 part B: document detail, editing, delete, collections page
 
