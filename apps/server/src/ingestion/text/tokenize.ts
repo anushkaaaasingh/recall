@@ -26,6 +26,20 @@ const TOKEN = /[\p{L}\p{M}\p{N}]+/gu;
 const INNER_APOSTROPHE = /(?<=[\p{L}\p{N}])['’](?=[\p{L}\p{N}])/gu;
 const SINGLE_LATIN = /^[a-z]$/;
 
+/**
+ * Words as they appear in the original text, with apostrophes kept inside them, so callers can
+ * map tokens back to positions (search snippets). Each match normalises with `normalizeWord`.
+ */
+export const WORD_PATTERN = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
+
+/** The token one original word becomes, or null if `tokenize` would drop it. */
+export function normalizeWord(word: string): string | null {
+  const token = word.normalize("NFKC").toLowerCase().replace(INNER_APOSTROPHE, "");
+  if (token.length > MAX_TOKEN_LENGTH) return null;
+  if (STOP_WORDS.has(token) || SINGLE_LATIN.test(token)) return null;
+  return token;
+}
+
 export function tokenize(text: string): string[] {
   const prepared = text.normalize("NFKC").toLowerCase().replace(INNER_APOSTROPHE, "");
   const tokens: string[] = [];

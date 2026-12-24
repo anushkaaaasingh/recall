@@ -101,6 +101,19 @@ RRF(d)=\sum_{r \in R}\frac{1}{k+rank_r(d)}
 
 Where `R` is the set of ranked result lists and `k` is a configurable constant. Deduplicate by chunk ID or another explicitly chosen identity. Test cases where a result appears in one list, both lists, and at different ranks.
 
+**As implemented (Task 4.2, `apps/server/src/search/rrf.ts`, D25):**
+
+- **Fusion:** `k = 60`, ranks start at 1, and results are de-duplicated by chunk id. A chunk repeated within one list counts once, at its best position.
+- **Ordering:** by score, then by best single rank, then by id, so it's deterministic.
+- **Per-document cap:** at most 3 passages per document (`capPerDocument`, also used by the single-mode results), then the limit.
+- **Complexity:** `O(L + u log u)` for `L` list entries and `u` unique chunks.
+
+**Snippets (`search/snippet.ts`, D28):**
+
+- **Output:** plain text plus `[start, end)` highlight ranges. No HTML is ever produced from document text.
+- **Matching:** words are normalised exactly like indexing (`normalizeWord`), so the highlighted words are the ones BM25 counted.
+- **Window:** the window shows the most distinct query terms (two pointers, `O(m)`), keeps ~40 characters of lead-in, and doesn't cut words or surrogate pairs. With no matches (semantic-only), it starts at the beginning of the chunk.
+
 ## 8. Other algorithmic work
 
 Include these only when they improve the product:
