@@ -1,12 +1,13 @@
 import { canRetryProcessing, updateDocumentSchema, type DocumentDetail } from "@recall/shared";
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorAlert, InfoNote, SuccessAlert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { TextArea } from "../../components/ui/TextArea";
 import { TextField } from "../../components/ui/TextField";
 import { ApiClientError } from "../../lib/api";
 import { useFormErrors } from "../auth/useFormErrors";
+import { MatchedPassage } from "../search/MatchedPassage";
 import { useCollections, useDeleteDocument, useDocument, useUpdateDocument } from "./documentsApi";
 import { CollectionPicker, parseTags, selectedCollections, TagsField } from "./formFields";
 import { RetryProcessing } from "./RetryProcessing";
@@ -21,14 +22,27 @@ import {
   TYPE_LABELS,
 } from "./status";
 
-const backLink = (
-  <Link
-    to="/library"
-    className="text-sm font-medium text-accent underline-offset-2 hover:underline"
-  >
-    ← Back to library
-  </Link>
-);
+const linkClass = "text-sm font-medium text-accent underline-offset-2 hover:underline";
+
+/** Back to the search results the user came from, or to the library. */
+function BackLink() {
+  const state = useLocation().state as { backTo?: unknown } | null;
+  const backTo = state?.backTo;
+  if (typeof backTo === "string" && backTo.startsWith("/search")) {
+    return (
+      <Link to={backTo} className={linkClass}>
+        ← Back to search results
+      </Link>
+    );
+  }
+  return (
+    <Link to="/library" className={linkClass}>
+      ← Back to library
+    </Link>
+  );
+}
+
+const CHUNK_ID = /^[a-f0-9]{24}$/i;
 
 export function DocumentPage() {
   const { id = "" } = useParams();
@@ -45,7 +59,7 @@ export function DocumentPage() {
     const missing = document.error instanceof ApiClientError && document.error.status === 404;
     return (
       <div className="flex flex-col items-start gap-4">
-        {backLink}
+        <BackLink />
         {missing ? (
           <>
             <h1 className="text-2xl font-semibold text-ink">Item not found</h1>
@@ -67,12 +81,15 @@ export function DocumentPage() {
 }
 
 function DocumentView({ doc }: { doc: DocumentDetail }) {
+  const [params] = useSearchParams();
+  const chunk = params.get("chunk");
+  const chunkId = chunk !== null && CHUNK_ID.test(chunk) ? chunk : undefined;
   const detail = statusDetail(doc);
   const indexed = indexedSummary(doc);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        {backLink}
+        <BackLink />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-words text-2xl font-semibold text-ink">{doc.title}</h1>
           <StatusBadge status={doc.status} />
@@ -108,6 +125,7 @@ function DocumentView({ doc }: { doc: DocumentDetail }) {
         {canRetryProcessing(doc) ? <RetryProcessing id={doc.id} title={doc.title} /> : null}
       </div>
       {isInProgress(doc) ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
+      {chunkId ? <MatchedPassage documentId={doc.id} chunkId={chunkId} /> : null}
       <DetailsForm doc={doc} />
       {doc.type === "note" ? <NoteTextForm doc={doc} /> : null}
       <DeleteSection doc={doc} />

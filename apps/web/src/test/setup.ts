@@ -7,3 +7,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+// jsdom doesn't implement scrolling; the matched-passage view calls it.
+Element.prototype.scrollIntoView = function scrollIntoView() {
+  /* no-op in tests */
+};
