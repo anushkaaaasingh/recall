@@ -290,3 +290,9 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **The per-document cap is applied after loading chunks, not inside fusion.** Chunks that stopped being live since retrieval are dropped first, so a deleted or reprocessed item can't use up one of a document's 3 slots. Each list asks for `topK × 3` candidates in single modes, and 50 each in hybrid, so the cap rarely leaves fewer than `topK` results.
 - **Snippets highlight every query term present, in every mode.** Semantic-only results can still contain the query's words, and highlighting them helps the user see why a passage matched. Nothing is highlighted that isn't really in the passage.
 - **Results are loaded again by `userId`.** Retrieval already filters by user, but the chunk and title lookups do too, so a bug in a retriever can't leak another user's passage (a test injects such a bug).
+
+## 2026-12-24 — Task 4.7 Week 4 checkpoint
+
+- **Week 4 is complete.** Every exit criterion passed on a fresh clone; the evidence is in PHASE4_PLAN "Checkpoint".
+- **Deviation:** the latency sample used the test embedding provider and a synthetic 355-chunk corpus, not real material. It shows the cost of retrieval and ranking, but not the Voyage call. Week 6 measures again on real data.
+- **Proposed, not decided:** a minimum similarity score for meaning search (D33), plus D30–D32 and D34–D36 for Week 5. These wait for approval in PHASE5_PLAN.md.

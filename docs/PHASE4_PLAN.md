@@ -1,6 +1,6 @@
 # Phase 4 (Week 4) — Search and ranking
 
-**Status:** Approved 2026-12-24 (all recommendations, D23–D29). In progress: 4.1–4.4 merged (PRs #24–#27), 4.5 and 4.6 in review.
+**Status:** Complete 2026-12-24. All tasks merged (4.1–4.6 in PRs #24–#29; 4.7 is this checkpoint). Approved 2026-12-24 (D23–D29, all as recommended).
 
 ## Goal
 
@@ -56,3 +56,59 @@ Every query in this flow filters on `userId` from the session. Nothing takes a u
 - **BM25 cost grows with the library.** A query loads every candidate chunk containing a query term. That's fine for a personal library (thousands of chunks). Task 4.3 caps candidates at 5,000 and logs when the cap is hit. D21 already notes a postings collection as the fallback.
 - **Hybrid quality depends on real embeddings.** The test provider has no notion of meaning, so semantic quality can only be judged with the Voyage key (see Task 3.8 follow-up). Week 6 measures Recall@k and MRR properly.
 - **The vector index changes (adding `live`).** Existing environments must re-run `pnpm db:indexes`. The script drops and recreates the index and waits until it's queryable.
+
+## Checkpoint (Task 4.7, 2026-12-24)
+
+All checks below ran on a fresh clone of `main` at `cef428f`, using `pnpm install --frozen-lockfile`.
+
+| Check                            | Command or method                                                                                                                           | Result                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Format, lint, types              | `pnpm format:check`, `pnpm lint`, `pnpm typecheck`                                                                                          | Clean, 0 problems, 3 packages Done         |
+| Tests                            | `MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test` (Redis, moto S3 and Atlas Local running)                                            | **602/602**: shared 61, web 81, server 460 |
+| Build                            | `pnpm build`                                                                                                                                | Server (tsup) and web (Vite) both built    |
+| Browser run of the exit criteria | Playwright against the fresh clone's API, worker and web dev server, with Atlas Local, Redis and `EMBEDDING_PROVIDER=test` (256 dimensions) | **14/14 checks passed**                    |
+
+**What the 14 browser checks covered:**
+
+- **Ingestion:** a PDF and 3 notes uploaded and reached Ready.
+- **Hybrid search:** the right note ranked first, with highlights and both ranks, and no degraded notice.
+- **Opening a result:** the passage opens focused, and the back link restores the search.
+- **Keyword mode:** returns only passages that contain the word.
+- **Type filter:** a PDF result shows "Pages 1–3".
+- **Semantic mode:** returns results.
+- **Empty state:** shows.
+- **Isolation:** a second user's hybrid search shows none of the first user's passages.
+- **Mobile:** no horizontal overflow at 390 px.
+
+**Exit criteria:**
+
+| Criterion                                    | Evidence                                                                                                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keyword, semantic and hybrid modes work      | API tests for each mode (Task 4.5). Real `$vectorSearch` tests on Atlas Local (Task 4.4). Browser checks above                                              |
+| Results are restricted to the user's library | Retrieval filters on `userId` from the session; hydration filters again; tests use a second user and an injected leaking retriever; browser isolation check |
+| Ranking logic has unit tests                 | `bm25.test.ts` (20), `rrf-snippet.test.ts` (21), `keyword-search.test.ts` (7)                                                                               |
+| Results navigate to the correct source       | Passage endpoint tests (5 kinds of 404); UI test and browser check that a result opens `/library/:id?chunk=…` with that passage focused                     |
+
+### Latency sample (measured)
+
+**Setup:**
+
+- **Library:** one user with 200 synthetic notes (355 live chunks) on Atlas Local in Docker, with the API run by `tsx` on this 4-core container.
+- **Queries:** 17 two-word queries per mode, after one warm-up request each.
+- **What "server" means:** `meta.timingsMs.total`, measured inside the API. "Wall" is the full HTTP round trip from Playwright's request client.
+
+| Mode     | Server p50 | Server p95 | Wall p50 | Wall p95 |
+| -------- | ---------- | ---------- | -------- | -------- |
+| keyword  | 17.2 ms    | 21.5 ms    | 25 ms    | 35 ms    |
+| semantic | 10.1 ms    | 13.1 ms    | 17 ms    | 20 ms    |
+| hybrid   | 16.7 ms    | 19.9 ms    | 24 ms    | 27 ms    |
+
+**Limits of this sample:**
+
+- **It uses the test embedding provider.** That means no network call to embed the query, so a real Voyage call adds its own latency to semantic and hybrid on the first use of each query (the LRU covers repeats).
+- **It is small.** It's a small, synthetic corpus on local Docker, with 17 queries per mode, so p95 is roughly the second-slowest request.
+- **It is not a benchmark.** Week 6 measures latency again on real material, alongside Recall@k and MRR.
+
+### Found during Week 4
+
+- **Unrelated passages in hybrid results.** `$vectorSearch` always returns the nearest passages, even when nothing in the library is related. A small library then shows unrelated items below the real matches. For Week 5 this also matters more, because those passages would go into the answer context. Proposed fix: **D33 in PHASE5_PLAN.md**.
