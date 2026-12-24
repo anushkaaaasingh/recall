@@ -32,6 +32,13 @@ const collectionsEnvelope = z.object({ items: z.array(collectionWithCountSchema)
 const collectionEnvelope = z.object({ collection: collectionWithCountSchema });
 const noContent = z.undefined();
 
+/**
+ * How often screens re-check items the worker hasn't finished. TanStack Query pauses the
+ * timer while the tab is hidden, and it stops as soon as nothing is queued or processing.
+ */
+export const PROCESSING_POLL_MS = 3000;
+const inProgress = (status: DocumentStatus) => status === "queued" || status === "processing";
+
 /** Builds the query string, leaving out defaults and empty values so URLs stay short. */
 export function toSearch(query: Partial<ListDocumentsQuery>): string {
   const params = new URLSearchParams();
@@ -50,6 +57,8 @@ export function useDocuments(query: Partial<ListDocumentsQuery>) {
       apiRequest(`/documents${toSearch(query)}`, { schema: listSchema, signal }),
     // Keep the old page on screen while the next one loads.
     placeholderData: keepPreviousData,
+    refetchInterval: (query) =>
+      query.state.data?.items.some((doc) => inProgress(doc.status)) ? PROCESSING_POLL_MS : false,
   });
 }
 
@@ -62,6 +71,11 @@ export function useDocumentCount(status: DocumentStatus | "all") {
       const page = await apiRequest(`/documents${toSearch(query)}`, { schema: listSchema, signal });
       return page.total;
     },
+    // The queued and processing tiles drain on their own, so keep them current while non-zero.
+    refetchInterval: (query) =>
+      status !== "all" && inProgress(status) && (query.state.data ?? 0) > 0
+        ? PROCESSING_POLL_MS
+        : false,
   });
 }
 
@@ -131,6 +145,27 @@ export function useDocument(id: string) {
     queryFn: ({ signal }) =>
       apiRequest(`/documents/${encodeURIComponent(id)}`, { schema: detailEnvelope, signal }),
     select: (data) => data.document,
+    refetchInterval: (query) => {
+      const status = query.state.data?.document.status;
+      return status && inProgress(status) ? PROCESSING_POLL_MS : false;
+    },
+  });
+}
+
+/** Retries a failed item. The server allows this only for failed items, and rate-limits it. */
+export function useReprocessDocument(id: string) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateLibrary();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest(`/documents/${encodeURIComponent(id)}/reprocess`, {
+        method: "POST",
+        schema: detailEnvelope,
+      }),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(documentKeys.detail(id), data);
+      await invalidate();
+    },
   });
 }
 

@@ -164,6 +164,30 @@ export const listDocumentsQuerySchema = z.strictObject({
 });
 export type ListDocumentsQuery = z.infer<typeof listDocumentsQuerySchema>;
 
+/**
+ * Failures that a retry can't fix, because the saved input itself is the problem: the same
+ * file fails the same way every time, and a blocked address stays blocked. The API refuses to
+ * reprocess these and the UI offers no Retry, telling the user what to change instead.
+ * Website errors are left out on purpose: the site may change, so a later retry can work.
+ */
+export const UNRETRYABLE_FAILURE_CODES = [
+  "PDF_ENCRYPTED",
+  "PDF_UNREADABLE",
+  "PDF_TOO_MANY_PAGES",
+  "NO_TEXT_FOUND",
+  "TEXT_TOO_LONG",
+  "URL_BLOCKED",
+] as const;
+
+export function canRetryProcessing(doc: {
+  status: string;
+  processingError?: { code: string } | null | undefined;
+}): boolean {
+  if (doc.status !== "failed") return false;
+  const code = doc.processingError?.code ?? "";
+  return !(UNRETRYABLE_FAILURE_CODES as readonly string[]).includes(code);
+}
+
 export const processingErrorSchema = z.strictObject({
   code: z.string(),
   message: z.string(),

@@ -111,6 +111,7 @@ For every `:id` route, a malformed id, a missing id and another user's id all re
 **`POST /documents/:id/reprocess`** (no body) → `{ document }`.
 
 - **Allowed:** only for `failed` items. Anything else gives `409 CONFLICT`.
+- **Not for failures a retry can't fix (Task 3.7):** `UNRETRYABLE_FAILURE_CODES` in `@recall/shared` lists them: `PDF_ENCRYPTED`, `PDF_UNREADABLE`, `PDF_TOO_MANY_PAGES`, `NO_TEXT_FOUND`, `TEXT_TOO_LONG` and `URL_BLOCKED`. These give `409 CONFLICT` ("Retrying won't help…"), and the UI shows no Retry for them.
 - **Effect:** starts a new processing version, so `status` returns to `queued`, the error is cleared, and a job is queued. If the queue is unreachable, the item comes back `failed` with `QUEUE_UNAVAILABLE`.
 - **Concurrent retries:** two at once start one version; the second gets `409`.
 - **Rate limit:** 30 per user per hour, then `429 RATE_LIMITED`.
