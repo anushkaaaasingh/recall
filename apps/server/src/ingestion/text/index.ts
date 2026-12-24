@@ -7,4 +7,11 @@ export {
   type ChunkOptions,
   type TextChunk,
 } from "./chunk";
-export { MAX_TOKEN_LENGTH, termFrequencies, tokenize, type TermFrequencies } from "./tokenize";
+export {
+  MAX_TOKEN_LENGTH,
+  normalizeWord,
+  termFrequencies,
+  tokenize,
+  WORD_PATTERN,
+  type TermFrequencies,
+} from "./tokenize";
