@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.6 merged; Task 2.7 part A (library UI) in PR #13
+- **Current phase:** Phase 2 (Week 2). Tasks 2.1–2.6 merged; Task 2.7 part A in PR #13, part B in PR #14
 - **Last updated:** 2026-12-22
 - **Local run status:** Verified from a fresh clone of `main` (`d9a0e26`): install, checks, builds and the full browser journey
 - **Deployment status:** Not deployed
@@ -27,6 +27,49 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-22 — Task 2.7 part B: document detail, editing, delete, collections page
+
+**Goal:**
+
+- Second half of the library UI from `PHASE2_PLAN.md` §2.7.
+
+**Implemented:**
+
+- `/library/:id`: metadata, source link, honest status, a details form (optimistic, rolls back on error), a note-text form (re-queues processing), delete with inline confirmation and focus management, and a not-found state.
+- `/collections`: list with counts linking to the filtered library, create (duplicate-name error), inline rename (optimistic with rollback), and delete with confirmation that explains items are kept. Empty, loading and error states.
+- Library and dashboard items now link to the detail page. The duplicate-URL error links to the saved copy. There's a "Deleted …" confirmation. "Collections" was added to the main navigation.
+
+**Files changed:**
+
+- New: `apps/web/src/features/library/{DocumentPage.tsx,detail.test.tsx}`, `apps/web/src/features/collections/CollectionsPage.tsx`
+- Changed: `apps/web/src/features/library/{documentsApi.ts,LibraryPage.tsx,AddPage.tsx}`, `apps/web/src/features/dashboard/DashboardPage.tsx`, `apps/web/src/app/{routes,AppShell}.tsx`, `apps/web/src/components/ui/Button.tsx` (ref), `apps/web/src/test/renderApp.tsx` (async fake responses)
+- Docs: `DECISIONS.md`, `PROGRESS.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 198: 316/316 passed
+pnpm build && ./scripts/check-server-dist.sh
+```
+
+Playwright run against the real API and worker: create two collections, then a duplicate name (409 shown) → note filed in Papers → open the detail page, retitle, add a description and add it to Books → "Changes saved." → rename Books to Papers (409 shown, rolled back) → delete Books with confirmation → delete the note → library empty. Screenshots `11-document-detail.png` and `12-collections.png`.
+
+**Tests / checks:**
+
+- 12 new component tests: detail rendering, not-found, optimistic edit kept on success, optimistic edit rolled back with message, note-text save, delete confirm with cancel and focus return then delete and redirect, duplicate URL linking to the saved copy; collections list, counts and links, empty state, create plus duplicate, optimistic rename rollback, delete confirmation.
+
+**Known issues:**
+
+- None new. Week 2 exit criteria are checked in Task 2.8.
+
+**Next exact task:**
+
+- Task 2.8, verification and checkpoint: fresh clone, full checks, a browser journey across every Week 2 exit criterion, a secret scan, the Week 2 checklist in `PHASE2_PLAN.md`, and a Week 3 (extraction, chunking, embeddings) plan for approval.
 
 ### 2026-12-22 — Task 2.7 part A: dashboard, library list, add page
 

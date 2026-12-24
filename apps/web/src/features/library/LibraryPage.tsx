@@ -77,7 +77,7 @@ function sortKeyOf(filters: Partial<ListDocumentsQuery>): SortKey {
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const savedTitle = (location.state as { saved?: string } | null)?.saved;
+  const flash = location.state as { saved?: string; deleted?: string } | null;
   const filters = readFilters(params);
   const documents = useDocuments({ ...filters, limit: PAGE_SIZE });
   const collections = useCollections();
@@ -123,7 +123,8 @@ export function LibraryPage() {
         </Link>
       </div>
 
-      {savedTitle ? <SuccessAlert>Saved “{savedTitle}”.</SuccessAlert> : null}
+      {flash?.saved ? <SuccessAlert>Saved “{flash.saved}”.</SuccessAlert> : null}
+      {flash?.deleted ? <SuccessAlert>Deleted “{flash.deleted}”.</SuccessAlert> : null}
 
       <section
         aria-label="Filters"
@@ -267,7 +268,12 @@ export function LibraryPage() {
                 <li key={doc.id} className="flex flex-col gap-1.5 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="min-w-0 break-words text-base font-semibold text-ink">
-                      {doc.title}
+                      <Link
+                        to={`/library/${doc.id}`}
+                        className="underline-offset-2 hover:underline"
+                      >
+                        {doc.title}
+                      </Link>
                     </h2>
                     <StatusBadge status={doc.status} />
                   </div>

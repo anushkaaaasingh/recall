@@ -4,7 +4,11 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 import { routes } from "../app/routes";
 
-export type FakeRoute = (req: { method: string; path: string; body: unknown }) => Response;
+export type FakeRoute = (req: {
+  method: string;
+  path: string;
+  body: unknown;
+}) => Response | Promise<Response>;
 
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

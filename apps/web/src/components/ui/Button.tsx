@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "danger";
   /** Shows a busy state and blocks repeat submits while a request runs. */
   isLoading?: boolean;
   loadingText?: string;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 const VARIANTS = {
