@@ -249,6 +249,35 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: 
     sendSuccess(res, { document: toDocumentDetail(result) });
   });
 
+  // The passage a search result points to (Task 4.5). Live chunks of the user's own document
+  // only; anything else is the same 404, so ids of other users' chunks reveal nothing.
+  router.get("/:id/chunks/:chunkId", async (req, res) => {
+    const { userId } = getAuth(req);
+    const doc = await findOwnedDocument(userId, req.params.id);
+    const chunkId = req.params.chunkId;
+    const missing = () => new AppError(404, "NOT_FOUND", "Passage not found.");
+    if (!/^[a-f0-9]{24}$/i.test(chunkId)) throw missing();
+    const chunk = await ChunkModel.findOne({
+      _id: chunkId,
+      documentId: doc._id,
+      userId: doc.userId,
+      live: true,
+    })
+      .select("documentId chunkIndex text pageStart pageEnd")
+      .lean();
+    if (!chunk) throw missing();
+    sendSuccess(res, {
+      chunk: {
+        id: chunk._id.toString(),
+        documentId: chunk.documentId.toString(),
+        chunkIndex: chunk.chunkIndex,
+        text: chunk.text,
+        ...(chunk.pageStart != null ? { pageStart: chunk.pageStart } : {}),
+        ...(chunk.pageEnd != null ? { pageEnd: chunk.pageEnd } : {}),
+      },
+    });
+  });
+
   // Retry for failed items (Task 3.5). Each retry re-runs extraction and paid embedding calls,
   // so it is limited per user, not per IP.
   const reprocessLimiter = createRateLimiter({

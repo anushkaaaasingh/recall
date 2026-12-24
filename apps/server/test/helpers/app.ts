@@ -1,8 +1,12 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import mongoose from "mongoose";
 import { pino } from "pino";
+import { TestEmbeddingProvider } from "../../src/ai/embeddings";
 import { createApp, type AppDeps } from "../../src/app";
+import { QueryVectorCache } from "../../src/search/queryCache";
+import { createSemanticSearch } from "../../src/search/semantic";
 import { LocalDiskStorage } from "../../src/storage/localDisk";
 
 export const TEST_ORIGIN = "http://localhost:5173";
@@ -38,6 +42,15 @@ export function buildTestApp(overrides: Overrides = {}) {
       // Tests that need the real queue pass their own; others don't enqueue anything.
       enqueue: () => Promise.resolve(),
       enqueueStorageCleanup: () => Promise.resolve(),
+    },
+    // The real semantic search: on mongodb-memory-server it reports "unsupported", which is
+    // exactly the degraded path. Tests that need vectors pass their own.
+    search: overrides.search ?? {
+      semantic: createSemanticSearch({
+        embeddings: new TestEmbeddingProvider(8),
+        cache: new QueryVectorCache(),
+        connection: mongoose.connection,
+      }),
     },
   });
 }
