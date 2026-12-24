@@ -39,9 +39,12 @@ export function statusDetail(
   return null;
 }
 
-/** Shown once on screens that list queued items, until extraction ships (Week 3). */
+/**
+ * Shown on screens that list queued items. The page doesn't refresh statuses by itself until
+ * Task 3.7, and search arrives in Week 4, so the copy says exactly that.
+ */
 export const PROCESSING_NOTICE =
-  "Text extraction and search aren't available yet, so new items stay queued for now. Everything you save is kept and will be processed once that part of Recall is built.";
+  "Recall reads and indexes new items in the background, which can take a minute. Refresh the page to see the latest status. Searching your library is coming in the next update.";
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`;

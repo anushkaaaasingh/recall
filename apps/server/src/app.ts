@@ -53,7 +53,7 @@ export function createApp({ env, logger, checkReadiness, redis, documents }: App
   api.use(originCheck(env.CLIENT_ORIGIN));
   api.use(healthRouter(checkReadiness));
   api.use("/auth", authRouter(env, redis));
-  api.use("/documents", documentsRouter(env, documents));
+  api.use("/documents", documentsRouter(env, documents, redis));
   api.use("/collections", collectionsRouter());
   app.use("/api", api);
 

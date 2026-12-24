@@ -65,31 +65,41 @@ Indexes:
 
 ## 3. Chunk
 
+Implemented in Task 3.5 (`apps/server/src/modules/chunks/chunk.model.ts`). Only the worker writes chunks.
+
 ```ts
 type Chunk = {
   _id: ObjectId;
   userId: ObjectId;
   documentId: ObjectId;
+  ingestVersion: number; // the Document.activeVersion it was built from
   chunkIndex: number;
   text: string;
-  tokenCount?: number;
-  pageStart?: number;
+  startOffset: number; // into the cleaned text: text === cleaned.slice(startOffset, endOffset)
+  endOffset: number;
+  pageStart?: number; // PDFs, 1-based
   pageEnd?: number;
-  sectionTitle?: string;
-  startOffset?: number;
-  endOffset?: number;
-  embedding?: number[];
-  embeddingModel?: string;
+  embedding: number[]; // EMBEDDING_DIMENSIONS long
+  embeddingModel: string;
+  terms: { t: string; f: number }[]; // BM25 term frequencies (D21)
+  length: number; // token count, for BM25 length normalisation
+  type: "pdf" | "url" | "note"; // copied from the document for filtering (gap 3)
+  tags: string[];
+  collectionIds: ObjectId[];
   createdAt: Date;
-  updatedAt: Date;
 };
 ```
 
 Indexes:
 
-- `{ userId: 1, documentId: 1, chunkIndex: 1 }` unique.
+- `{ documentId: 1, ingestVersion: 1, chunkIndex: 1 }` unique. This replaces the earlier `{ userId, documentId, chunkIndex }`, which couldn't hold two versions during a reprocess.
 - `{ userId: 1, documentId: 1 }`.
-- Configure Atlas Vector Search index for the embedding field and matching dimensions, similarity metric, and filter fields supported by the deployment.
+- `{ userId: 1, "terms.t": 1 }` (multikey) for BM25 candidate lookup.
+- The Atlas Vector Search index on `embedding` with filter fields comes in Task 3.6.
+
+**Live chunks:** `Document.indexedVersion` names the version whose chunks are searchable. The worker writes the new version's chunks first, then sets `status: "ready"` and `indexedVersion` in one conditional update (`activeVersion` must still match), and only then deletes other versions. Searches must keep only chunks with `ingestVersion === indexedVersion`. That way a half-written or abandoned version is never visible, and the previous version stays searchable while a new one is built.
+
+`Document` also gained `indexedVersion`, `chunkCount`, `embeddingModel` and `canonicalUrl` (links).
 
 Do not put unbounded full-text data into Redis. Store chunks in MongoDB or a suitable dedicated store.
 

@@ -76,7 +76,9 @@ describe("library page", () => {
     expect(within(list).getByText("Saved. Waiting for processing.")).toBeInTheDocument();
     expect(within(list).getByText("We couldn't queue this item.")).toBeInTheDocument();
     expect(within(list).getByText("Failed")).toBeInTheDocument();
-    expect(screen.getAllByText(/Text extraction and search aren't available yet/)).toHaveLength(1);
+    expect(
+      screen.getAllByText(/Recall reads and indexes new items in the background/),
+    ).toHaveLength(1);
   });
 
   it("turns filter changes into the API query and starts again from page 1", async () => {

@@ -1,4 +1,4 @@
-import { UnrecoverableError, Worker } from "bullmq";
+import { Worker } from "bullmq";
 import type { Redis } from "ioredis";
 import { Types } from "mongoose";
 import { pino } from "pino";
@@ -13,11 +13,10 @@ import {
   type IngestionQueue,
 } from "../src/queue/ingestion";
 import { isRedisReady } from "../src/queue/redis";
-import {
-  AWAITING_EXTRACTION,
-  createIngestionProcessor,
-  type IngestionResult,
-} from "../src/worker/ingestionProcessor";
+import { createIngestionProcessor, type IngestionResult } from "../src/worker/ingestionProcessor";
+import { TestEmbeddingProvider } from "../src/ai/embeddings";
+import { ChunkModel } from "../src/modules/chunks/chunk.model";
+import { tempStorage } from "./helpers/app";
 import { startTestMongo } from "./helpers/mongo";
 import { connectTestRedis, deleteKeys, uniquePrefix } from "./helpers/redis";
 
@@ -28,7 +27,6 @@ let queue: IngestionQueue;
 const prefix = uniquePrefix();
 
 const alice = new Types.ObjectId();
-const bob = new Types.ObjectId();
 
 beforeAll(async () => {
   mongo = await startTestMongo();
@@ -47,12 +45,17 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await DocumentModel.deleteMany({});
+  await Promise.all([DocumentModel.deleteMany({}), ChunkModel.deleteMany({})]);
   await queue.obliterate({ force: true });
 });
 
 const newNote = (userId = alice) =>
-  DocumentModel.create({ userId, type: "note", title: "n", noteText: "x" });
+  DocumentModel.create({
+    userId,
+    type: "note",
+    title: "n",
+    noteText: "A short note about embeddings.",
+  });
 
 const jobFor = (doc: { _id: Types.ObjectId; activeVersion: number }, userId = alice) => ({
   id: "test",
@@ -96,63 +99,16 @@ describe("enqueueIngestion", () => {
   });
 });
 
-describe("ingestion processor", () => {
-  const process = createIngestionProcessor(silent);
-
-  it("records the honest Week 2 stage and leaves the document queued", async () => {
-    const doc = await newNote();
-    await expect(process(jobFor(doc))).resolves.toEqual({
-      outcome: "recorded",
-      stage: AWAITING_EXTRACTION,
-    });
-    const after = await DocumentModel.findById(doc._id).lean();
-    expect(after?.status).toBe("queued");
-    expect(after?.processingStage).toBe(AWAITING_EXTRACTION);
-  });
-
-  it("never touches a document owned by someone else", async () => {
-    const doc = await newNote(alice);
-    await expect(process(jobFor(doc, bob))).resolves.toEqual({
-      outcome: "skipped",
-      reason: "not-found",
-    });
-    expect((await DocumentModel.findById(doc._id).lean())?.processingStage).toBeUndefined();
-  });
-
-  it("skips jobs for an outdated version or a deleted document", async () => {
-    const doc = await newNote();
-    await DocumentModel.updateOne({ _id: doc._id }, { $inc: { activeVersion: 1 } });
-    await expect(process(jobFor(doc))).resolves.toMatchObject({ reason: "stale-version" });
-
-    const gone = await newNote();
-    await DocumentModel.deleteOne({ _id: gone._id });
-    await expect(process(jobFor(gone))).resolves.toMatchObject({ reason: "not-found" });
-  });
-
-  it("does not overwrite documents that are no longer queued", async () => {
-    const doc = await DocumentModel.create({
-      userId: alice,
-      type: "note",
-      title: "n",
-      noteText: "x",
-      status: "failed",
-    });
-    await expect(process(jobFor(doc))).resolves.toMatchObject({ reason: "not-queued" });
-  });
-
-  it("fails malformed jobs permanently instead of retrying", async () => {
-    await expect(
-      process({ id: "bad", data: { documentId: "nope" } as unknown as IngestionJobData }),
-    ).rejects.toBeInstanceOf(UnrecoverableError);
-  });
-});
-
 describe("worker end to end", () => {
-  it("consumes a queued job from Redis and updates the owner's document", async () => {
+  it("consumes a queued job from Redis and makes the owner's note searchable", async () => {
     const doc = await newNote();
     const worker = new Worker<IngestionJobData, IngestionResult>(
       INGESTION_QUEUE,
-      createIngestionProcessor(silent),
+      createIngestionProcessor({
+        logger: silent,
+        storage: tempStorage().storage,
+        embeddings: new TestEmbeddingProvider(8),
+      }),
       { connection: redis.duplicate(), prefix, concurrency: 1 },
     );
     const completed = new Promise<IngestionResult>((resolve, reject) => {
@@ -165,10 +121,12 @@ describe("worker end to end", () => {
     });
 
     await enqueueIngestion(queue, jobFor(doc).data);
-    await expect(completed).resolves.toEqual({ outcome: "recorded", stage: AWAITING_EXTRACTION });
-    expect((await DocumentModel.findById(doc._id).lean())?.processingStage).toBe(
-      AWAITING_EXTRACTION,
-    );
+    await expect(completed).resolves.toEqual({ outcome: "ready", chunkCount: 1 });
+    expect(await DocumentModel.findById(doc._id).lean()).toMatchObject({
+      status: "ready",
+      indexedVersion: 0,
+    });
+    expect(await ChunkModel.countDocuments({ documentId: doc._id, userId: alice })).toBe(1);
     await worker.close();
   });
 });

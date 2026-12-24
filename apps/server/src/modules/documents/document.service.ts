@@ -92,9 +92,6 @@ export function titleFromFilename(filename: string, maxLength: number): string {
   return title === "" ? "Untitled PDF" : title;
 }
 
-/** Week 3 adds the Chunk model; until then this is the collection it will use. */
-export const CHUNKS_COLLECTION = "chunks";
-
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
