@@ -119,3 +119,13 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **No collection pagination, with a cap of 500 per user.** That keeps the list (used by pickers and the sidebar) a single bounded request.
 - **`documentCount` is computed per request** with an aggregation over the user's documents, using the `{ userId, collectionIds }` index. It isn't stored, so it can't drift.
 - **Delete order:** the collection is deleted first, then removed from the user's documents with `$pull`. If the second step failed, a document could briefly keep an id that no longer exists. That id matches no collection and is rejected if sent back on PATCH. A transaction would need a replica set in every environment, which the in-memory test server isn't. Revisit if this shows up in practice.
+
+## 2026-12-22 — Task 2.7 library UI, part A
+
+- **Task 2.7 ships as two PRs** to keep each one reviewable. Part A: dashboard, library list, add page. Part B: document detail and editing, delete, the collections page, and optimistic updates. Until Part B, list items are not links, so there are no dead controls.
+- **Library filters live in the URL** (`?type=pdf&q=…`). They survive refresh and back/forward, and are parsed with the API's own schema. Invalid values are dropped, not sent.
+- **"Add" is a page (`/library/add?type=pdf|url|note`), not a modal.** Simpler focus handling and deep-linkable from the dashboard.
+- **Uploads use XMLHttpRequest** because `fetch` can't report upload progress. Error handling is shared with `apiRequest`. Text fields are appended before the file.
+- **Client PDF pre-check** (name, empty, size against `DEFAULT_MAX_UPLOAD_MB`) only gives faster feedback. The server stays the authority and its 413/415 verdict is shown on the file field.
+- **Dashboard counts are real:** one `limit=1` list request per status, reading `total`. Processing and Ready show 0 until Week 3, because that's the truth.
+- **Honest status copy (D15):** queued items read "Saved. Waiting for processing.", and the library shows one notice explaining that extraction isn't built yet.
