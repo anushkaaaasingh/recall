@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1 and 4.2 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,63 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.2: RRF fusion and snippets
+
+**Goal:** combine keyword and semantic rankings (D25), and build safe highlighted snippets (D28).
+
+**Done:**
+
+- **`apps/server/src/search/rrf.ts`:** `fuseRrf` (`k = 60`, chunk-id dedupe, deterministic ties, `ranks` per list), plus `capPerDocument` (at most 3 per document) for all modes.
+- **`apps/server/src/search/snippet.ts`:** `buildSnippet(text, matchedTerms, maxChars = 240)`, which returns `{ text, highlights, truncatedStart, truncatedEnd }`.
+- **`ingestion/text/tokenize.ts`:** now exports `WORD_PATTERN` and `normalizeWord`. Snippets map tokens back to positions with the same normalisation as `tokenize`, and a test checks that the two agree.
+- **`docs/AI_SEARCH.md`:** "As implemented" notes for RRF and snippets.
+
+**Tests:** `apps/server/test/rrf-snippet.test.ts` (21 new).
+
+- **RRF:**
+  - the exact formula;
+  - one list, both lists, different ranks;
+  - empty lists and no lists;
+  - ties, duplicates within a list, and the effect of `k`;
+  - the per-document cap, then the limit;
+  - invalid options.
+- **Snippets:**
+  - short text;
+  - matches at the start, middle and end, with no cut words;
+  - the window with the most distinct terms wins;
+  - case, apostrophes and stop words handled like the index;
+  - no partial-word highlights;
+  - no matches;
+  - emoji and surrogate pairs;
+  - markup returned as plain text;
+  - invalid width.
+
+**Changed files:**
+
+- `apps/server/src/search/{rrf,snippet}.ts` (new), `apps/server/src/ingestion/text/{tokenize,index}.ts`
+- `apps/server/test/rrf-snippet.test.ts` (new)
+- docs: `AI_SEARCH`, `PHASE4_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 414: 542/542 passed
+                    # The first lint and typecheck run flagged String#isWellFormed (ES2024) in a test;
+                    # it was replaced by a regex check and that file re-run: 21/21
+```
+
+**Known issues:**
+
+- **Stacked branch:** this branch is built on Task 4.1 (PR #24), so merge that first.
+
+**Next exact task:**
+
+- **Task 4.3:** keyword retrieval from MongoDB. That means the `live` flag on chunks (D24), the candidate and document-frequency queries with filters, and a 5,000-candidate cap.
 
 ### 2026-12-24 — Task 4.1: BM25 core
 
