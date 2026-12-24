@@ -68,6 +68,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - docs: `AI_SEARCH`, `DECISIONS`, `PHASE4_PLAN`, `PROGRESS`
 
 **Commands run:**
+
 ```bash
 pnpm format:check   # clean
 pnpm lint           # 0 problems (the first run flagged 3 heap helpers with an unused type parameter; they became closures)
