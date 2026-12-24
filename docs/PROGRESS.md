@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Task 3.1 is merged (PR #16) and Task 3.2 is in review
+- **Current phase:** Phase 3 (Week 3), plan approved 2026-12-24. Tasks 3.1 and 3.2 are merged (PRs #16 and #17), and Task 3.3 is in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,70 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 3.3: safe URL fetching and HTML extraction
+
+**Goal:**
+
+- Fetch saved links without exposing internal networks (SSRF).
+- Extract a page's main text, title and canonical URL.
+
+**Done:**
+
+- `apps/server/src/ingestion/url/addressPolicy.ts`: `isPublicAddress`, using ipaddr.js range `unicast` only, with IPv4-mapped IPv6 unwrapped.
+- `apps/server/src/ingestion/url/fetchUrl.ts`:
+  - an undici `Agent` whose DNS lookup checks and pins addresses;
+  - redirects followed by hand (at most 5), each one re-checked;
+  - a 10 s overall deadline, a 5 MB cap, and HTML or PDF only;
+  - error codes mapped as retryable or permanent.
+- `apps/server/src/ingestion/url/html.ts`: Readability + linkedom extraction, text with paragraph breaks, title, canonical URL, and charset decoding.
+- `apps/server/src/ingestion/extractors/url.ts`: `extractUrl` (HTML, or PDF through `extractPdf`).
+- 8 new `URL_*` codes in `ingestion/errors.ts`.
+- **CI fix, merged with PR #17:** `test/globalSetup.ts` downloads the test MongoDB binary once before the parallel test files. On cold CI caches they had raced on mongodb-memory-server's lock file ("Cannot unlock file"). CI on `ecd6716` is green.
+
+**Tests:**
+
+- `test/ingestion/url.test.ts` (66 tests) covers:
+  - 23 refused and 5 allowed addresses;
+  - literal private IPs, including `0x7f.1` and `[::ffff:7f00:1]`, refused without connecting;
+  - private DNS answers, other schemes, ports and credentials;
+  - a redirect to a private host or IP, or to `file:`, refused before the second request;
+  - **DNS rebinding:** the first lookup is public and the second private, and it's blocked with `/second` never requested;
+  - mixed DNS answers;
+  - redirect limits;
+  - the size cap by header and by stream;
+  - a slow server timing out as retryable;
+  - content types and HTTP status mapping;
+  - article extraction without nav, footer or script;
+  - title, canonical URL and charset handling;
+  - linked PDFs, JavaScript-only pages and the character limit.
+
+**Changed files:**
+
+- `apps/server/package.json` (@mozilla/readability 0.6.0, linkedom 0.18.15, ipaddr.js 2.5.0, undici 8.14.1) and `pnpm-lock.yaml`
+- `apps/server/src/ingestion/{errors.ts, url/*, extractors/{url,index}.ts}`
+- `apps/server/test/ingestion/url.test.ts`
+- `docs/{PHASE3_PLAN,DECISIONS,PROGRESS}.md`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+pnpm build && ./scripts/check-server-dist.sh   # both entrypoints load
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 60, web 58, server 317: 435/435 passed
+```
+
+**Known issues:**
+
+- Not yet run against real public websites, because the dev container's network blocks them. That check is planned for Task 3.8.
+- No per-domain politeness or robots.txt handling. Each fetch is one user-initiated save, so it's like a browser visit.
+
+**Next exact task:**
+
+- Task 3.4: the embedding provider interface, a Voyage adapter (batching, retries, `Retry-After`), and the test provider.
 
 ### 2026-12-24 — Task 3.2: PDF and note extractors
 
