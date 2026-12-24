@@ -11,6 +11,7 @@ export const VECTOR_FILTER_FIELDS = [
   "userId",
   "documentId",
   "ingestVersion",
+  "live",
   "type",
   "tags",
   "collectionIds",

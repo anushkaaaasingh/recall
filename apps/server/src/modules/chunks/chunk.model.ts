@@ -6,7 +6,9 @@ import { model, Schema, type InferSchemaType, type Types } from "mongoose";
  *
  * Versioning (PHASE1_PLAN gap 4): every chunk carries the `ingestVersion` it was built from.
  * Only chunks whose version equals the document's `indexedVersion` are live; other versions are
- * either still being written or about to be deleted, and searches must ignore them.
+ * either still being written or about to be deleted, and searches must ignore them. `live`
+ * (D24) records that on the chunk itself, because `$vectorSearch` filters can't join to the
+ * document. The worker sets it right after the swap.
  *
  * `type`, `tags` and `collectionIds` are copies from the document so searches can filter on the
  * chunk itself (PHASE1_PLAN gap 3). They are written with the chunk; Task 3.6 keeps them in sync
@@ -22,6 +24,8 @@ const chunkSchema = new Schema(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     documentId: { type: Schema.Types.ObjectId, ref: "Document", required: true },
     ingestVersion: { type: Number, required: true, min: 0 },
+    /** True only for the document's indexed version (D24). Every search filters on it. */
+    live: { type: Boolean, required: true, default: false },
     chunkIndex: { type: Number, required: true, min: 0 },
     text: { type: String, required: true },
     /** Offsets into the document's cleaned text: text === cleaned.slice(startOffset, endOffset). */
@@ -46,8 +50,8 @@ const chunkSchema = new Schema(
 chunkSchema.index({ documentId: 1, ingestVersion: 1, chunkIndex: 1 }, { unique: true });
 // Tenant-scoped lookups and deletes.
 chunkSchema.index({ userId: 1, documentId: 1 });
-// BM25 candidate lookup: chunks of this user containing a query term.
-chunkSchema.index({ userId: 1, "terms.t": 1 });
+// BM25 candidate and document-frequency lookups: this user's live chunks containing a term.
+chunkSchema.index({ userId: 1, live: 1, "terms.t": 1 });
 
 export type ChunkRecord = InferSchemaType<typeof chunkSchema> & {
   _id: Types.ObjectId;

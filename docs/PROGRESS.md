@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1 and 4.2 are in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Task 4.1 is merged (PR #24), and Tasks 4.2 and 4.3 are in review
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,69 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.3: keyword retrieval from MongoDB
+
+**Goal:** BM25 over the user's real stored chunks, with filters, and only ever live versions of their own items (D21, D24).
+
+**Done:**
+
+- **Chunks gain `live`** (default `false`).
+  - The worker hands it over right after the swap: old version off, then new version on, with tags and collections copied in the same update.
+  - The index `{ userId, live, "terms.t" }` replaces `{ userId, "terms.t" }`.
+  - The vector index gains a `live` filter field.
+- **New `modules/chunks/liveFlags.ts`:** `repairLiveFlags()` backfills and repairs flags from each document's `indexedVersion`, and turns off orphans.
+- **`pnpm db:indexes`:**
+  - `syncIndexes` for chunks drops the old index;
+  - it then runs `repairLiveFlags`;
+  - the vector index is recreated with `live`.
+- **New `search/keyword.ts`:**
+  - `chunkFilter(userId, filters)`, shared by every mode: `live: true`, any of the types, all of the tags, one collection;
+  - `keywordSearch(userId, query, { filters, limit, maxCandidates = 5000 })`;
+  - document frequency is counted over the user's whole live library, with `N` and `avgdl` from `CorpusStats`;
+  - candidates project only the query terms, scored with `rankBm25`;
+  - it returns `{ hits, terms, capped, candidates }`.
+
+**Tests:**
+
+- **`test/keyword-search.test.ts` (7 new; real worker on real notes):**
+  - ranking and matched terms;
+  - user isolation, including that another user's library doesn't change scores;
+  - non-live chunks ignored;
+  - type, tag (all), collection filters, with IDF unchanged by filters;
+  - the candidate cap is reported;
+  - empty or stop-word queries and an empty library;
+  - operator-looking query text treated as words.
+- **`test/ingestion-pipeline.test.ts` (+2):** exactly one version live, with handover at the swap; `repairLiveFlags` (missing flags, stray versions, orphans) is idempotent.
+- **`test/vector-index.test.ts`:** the definition now includes `live`.
+
+**Changed files:**
+
+- `apps/server/src/{modules/chunks/{chunk.model,liveFlags (new)}.ts, worker/ingestionProcessor.ts, db/vectorIndex.ts, scripts/dbIndexes.ts, search/keyword.ts (new)}`
+- tests: `keyword-search.test.ts` (new), `ingestion-pipeline.test.ts`, `vector-index.test.ts`
+- docs: `DATABASE`, `DECISIONS`, `PHASE4_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+                    # shared 61, web 67, server 423: 551/551 passed
+# Atlas Local, a database with the old index and a chunk with no live flag:
+MONGODB_URI=mongodb://127.0.0.1:27017/recall-idx43?directConnection=true REDIS_URL=redis://127.0.0.1:6379 pnpm db:indexes
+                    # dropped ["userId_1_terms.t_1"]; created userId_1_live_1_terms.t_1;
+                    # vector index filter paths now include "live"
+```
+
+**Known issues:**
+
+- **Existing environments must run `pnpm db:indexes` once** after this lands, to get the new indexes and backfill the flags.
+
+**Next exact task:**
+
+- **Task 4.4:** semantic retrieval. That's `embedQuery`, then `$vectorSearch` with `chunkFilter`, an in-process query-vector LRU (D26), and clear outcomes when vector search or the key is missing (D27).
 
 ### 2026-12-24 — Task 4.2: RRF fusion and snippets
 
@@ -79,7 +142,7 @@ MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
 
 **Known issues:**
 
-- **Stacked branch:** this branch is built on Task 4.1 (PR #24), so merge that first.
+- None. (PR #24, which this was built on, has merged.)
 
 **Next exact task:**
 

@@ -196,10 +196,17 @@ export function createIngestionProcessor(deps: IngestionProcessorDeps) {
         chunkCount: rows.length - (hadLive ? (previous.chunkCount ?? 0) : 0),
         totalLength: totalLength - (hadLive ? (previous.indexedLength ?? 0) : 0),
       });
+      // Hand over search visibility (D24): retire the old version first, so the two are never
+      // live together (a document would show twice). If this step fails, the job is retried,
+      // and the swap above simply succeeds again for the same version.
+      await ChunkModel.updateMany(
+        { documentId, userId, ingestVersion: trusted({ $ne: version }), live: true },
+        { $set: { live: false } },
+      );
       // Tags or collections may have been edited while this version was built.
       await ChunkModel.updateMany(
         { documentId, userId, ingestVersion: version },
-        { $set: { tags: previous.tags, collectionIds: previous.collectionIds } },
+        { $set: { live: true, tags: previous.tags, collectionIds: previous.collectionIds } },
       );
 
       // A title found in the source replaces one the server chose, never one the user typed.
