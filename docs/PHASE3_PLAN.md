@@ -1,6 +1,6 @@
 # Recall — Phase 3 Plan (Week 3: Processing and indexing)
 
-**Status:** Approved 2026-12-24 (all recommendations, D16–D22). In progress: 3.1–3.5 merged (PRs #16–#20), 3.6 and 3.7 in review.
+**Status:** Code complete. Approved 2026-12-24 (D16–D22), implemented in PRs #16–#22, verified in this environment 2026-12-24 (Task 3.8, below). Two checks need the user's machine: a real Voyage key and real public websites (see 3.8).
 **Date:** 2026-12-24
 **Builds on:** Week 2 (library, queue, worker, storage), `docs/ROADMAP.md` Week 3, `docs/AI_SEARCH.md` §2–5, and gaps 1–6 in `docs/PHASE1_PLAN.md` §2.
 
@@ -102,6 +102,26 @@ The model id and dimensions are stored on every chunk. A model change can't mix 
 ### 3.8 Verification and checkpoint
 
 A small sample library (2 PDFs, 2 public pages, 2 notes), each reaching `ready` in a browser run on a fresh clone. The failure cases from the exit criteria, a secret scan, and the Week 4 (BM25, vector, RRF search) plan for approval.
+
+**Result (2026-12-24), on a fresh clone of `main` at `40e775d`:**
+
+- **Checks:** `pnpm install --frozen-lockfile`, format, lint (0 problems), typecheck, build and the dist check all pass. Tests: 501/501 (shared 61, web 67, server 373).
+- **`pnpm db:indexes` on an empty database:** indexes for 6 models, and the vector index `created`.
+- **Browser run (API, worker, web, Atlas Local, Redis; test embedding provider), two users:**
+  - each user added a 12-page PDF and a long note, and both reached Ready without a page reload;
+  - a link to `127.0.0.1` failed with "This link points to a private or local address…".
+- **Stored data, checked directly in MongoDB:**
+  - every chunk has a 1024-dimension vector and term frequencies, and belongs to the live version;
+  - each user's `CorpusStats` equals the sum over their live chunks;
+  - `$vectorSearch` filtered to one user returned only that user's chunks, and adding `type: "pdf"` returned only PDF chunks;
+  - no document stores `extractedText`.
+- **Earlier tasks covered the failure cases:** password-protected, damaged, scanned and over-long PDFs (3.2 tests), and private addresses, redirects and DNS rebinding (3.3 tests). Task 3.7's browser run covered retry after an unreachable link.
+- **Secret scan:** only `.env.example` is tracked. The only key-shaped string in history is the fake `pa-test-secret-key…` constant in the Voyage provider test, which asserts the key never reaches logs.
+
+**Not verified here, so not claimed (needs the user's machine):**
+
+1. **Real Voyage embeddings.** The workspace has no key. `pnpm smoke:embeddings` (added in this task) makes one call with three fixed sentences and checks the dimensions, and that a related sentence scores higher than an unrelated one.
+2. **Real public web pages.** This environment's network blocks arbitrary sites, so saving 2 public articles needs a normal network. The sample here also used fixture PDFs rather than 2 real ones.
 
 ## New environment variables
 

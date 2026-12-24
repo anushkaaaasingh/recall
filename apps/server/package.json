@@ -11,7 +11,8 @@
     "start:worker": "node --enable-source-maps dist/worker.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "db:indexes": "tsx --env-file-if-exists=../../.env src/scripts/dbIndexes.ts"
+    "db:indexes": "tsx --env-file-if-exists=../../.env src/scripts/dbIndexes.ts",
+    "smoke:embeddings": "tsx --env-file-if-exists=../../.env src/scripts/embeddingSmoke.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1195.0",
