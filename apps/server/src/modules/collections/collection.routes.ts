@@ -9,6 +9,7 @@ import { Types } from "mongoose";
 import { AppError, validationError } from "../../lib/errors";
 import { parseInput, sendSuccess } from "../../lib/http";
 import { getAuth, requireAuth } from "../../middleware/requireAuth";
+import { ChunkModel } from "../chunks/chunk.model";
 import { DocumentModel } from "../documents/document.model";
 import { isDuplicateKeyError } from "../documents/document.service";
 import {
@@ -142,6 +143,10 @@ export function collectionsRouter(): Router {
     const existing = await findOwnedCollection(userId, req.params.id);
     await CollectionModel.deleteOne({ _id: existing._id, userId });
     await DocumentModel.updateMany(
+      { userId, collectionIds: existing._id },
+      { $pull: { collectionIds: existing._id } },
+    );
+    await ChunkModel.updateMany(
       { userId, collectionIds: existing._id },
       { $pull: { collectionIds: existing._id } },
     );

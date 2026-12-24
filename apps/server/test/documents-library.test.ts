@@ -11,6 +11,7 @@ import { User } from "../src/modules/auth/user.model";
 import { CollectionModel } from "../src/modules/collections/collection.model";
 import { DocumentModel } from "../src/modules/documents/document.model";
 import { ChunkModel } from "../src/modules/chunks/chunk.model";
+import { CorpusStatsModel, getCorpusStats } from "../src/modules/chunks/corpusStats";
 import {
   createIngestionEnqueuer,
   createIngestionQueue,
@@ -60,6 +61,7 @@ beforeEach(async () => {
     DocumentModel.deleteMany({}),
     CollectionModel.deleteMany({}),
     ChunkModel.collection.deleteMany({}),
+    CorpusStatsModel.deleteMany({}),
     queue.obliterate({ force: true }),
     cleanupQueue.obliterate({ force: true }),
   ]);
@@ -510,5 +512,61 @@ describe("POST /api/documents/:id/reprocess", () => {
     expect(statuses[30]).toBe(429);
     // Another user has their own allowance.
     expect((await as(app, bob).post(`/api/documents/${id}/reprocess`)).status).toBe(404);
+  });
+});
+
+describe("chunk copies of tags, collections and corpus stats", () => {
+  const chunk = (userId: string, documentId: string, extra: Record<string, unknown> = {}) => ({
+    userId: new Types.ObjectId(userId),
+    documentId: new Types.ObjectId(documentId),
+    ingestVersion: 0,
+    chunkIndex: 0,
+    length: 10,
+    tags: [],
+    collectionIds: [],
+    ...extra,
+  });
+
+  it("copies tag and collection edits onto the item's chunks only", async () => {
+    const id = await note(app, ada);
+    const other = await note(app, ada);
+    await ChunkModel.collection.insertMany([chunk(ada.id, id), chunk(ada.id, other)]);
+    const col = await as(app, ada).post("/api/collections").send({ name: "Reading" });
+    const colId = col.body.data.collection.id as string;
+
+    const res = await as(app, ada)
+      .patch(`/api/documents/${id}`)
+      .send({ tags: ["ml"], collectionIds: [colId] });
+    expect(res.status).toBe(200);
+    const [edited] = await ChunkModel.find({ documentId: id }).lean();
+    expect(edited?.tags).toEqual(["ml"]);
+    expect(edited?.collectionIds.map(String)).toEqual([colId]);
+    const [untouched] = await ChunkModel.find({ documentId: other }).lean();
+    expect(untouched?.tags).toEqual([]);
+  });
+
+  it("removes a deleted collection from chunks too", async () => {
+    const col = await as(app, ada).post("/api/collections").send({ name: "Temp" });
+    const colId = col.body.data.collection.id as string;
+    const id = await note(app, ada, { collectionIds: [colId] });
+    await ChunkModel.collection.insertOne(
+      chunk(ada.id, id, { collectionIds: [new Types.ObjectId(colId)] }),
+    );
+
+    expect((await as(app, ada).delete(`/api/collections/${colId}`)).status).toBe(204);
+    const [after] = await ChunkModel.find({ documentId: id }).lean();
+    expect(after?.collectionIds).toEqual([]);
+  });
+
+  it("subtracts a deleted item's live chunks from its owner's stats", async () => {
+    const id = await note(app, ada);
+    await DocumentModel.updateOne(
+      { _id: id },
+      { $set: { indexedVersion: 0, chunkCount: 2, indexedLength: 30 } },
+    );
+    await CorpusStatsModel.create({ userId: ada.id, chunkCount: 5, totalLength: 100 });
+
+    expect((await as(app, ada).delete(`/api/documents/${id}`)).status).toBe(204);
+    expect(await getCorpusStats(ada.id)).toEqual({ chunkCount: 3, totalLength: 70 });
   });
 });

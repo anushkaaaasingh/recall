@@ -25,9 +25,20 @@ jobs:
         image: motoserver/moto:latest
         ports:
           - 9000:5000
+      # MongoDB with Atlas Vector Search, for the vector index tests (Task 3.6).
+      atlas:
+        image: mongodb/mongodb-atlas-local:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
     env:
       TEST_REDIS_URL: redis://localhost:6379
       TEST_S3_ENDPOINT: http://localhost:9000
+      TEST_ATLAS_URI: mongodb://localhost:27017/?directConnection=true
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

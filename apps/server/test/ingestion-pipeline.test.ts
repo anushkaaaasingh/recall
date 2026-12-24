@@ -14,6 +14,11 @@ import {
 } from "../src/ai/embeddings";
 import { connectMongo, disconnectMongo } from "../src/db/mongo";
 import { ChunkModel } from "../src/modules/chunks/chunk.model";
+import {
+  CorpusStatsModel,
+  getCorpusStats,
+  recomputeCorpusStats,
+} from "../src/modules/chunks/corpusStats";
 import { DocumentModel } from "../src/modules/documents/document.model";
 import type { IngestionJobData } from "../src/queue/ingestion";
 import type { StorageProvider } from "../src/storage";
@@ -74,7 +79,11 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([DocumentModel.deleteMany({}), ChunkModel.deleteMany({})]);
+  await Promise.all([
+    DocumentModel.deleteMany({}),
+    ChunkModel.deleteMany({}),
+    CorpusStatsModel.deleteMany({}),
+  ]);
   ({ storage } = tempStorage());
   pages = {};
 });
@@ -469,5 +478,78 @@ describe("failures", () => {
     await rejection(run(job(doc, { attemptsMade: 0 })));
     await expect(run(job(doc, { attemptsMade: 1 }))).resolves.toMatchObject({ outcome: "ready" });
     expect((await reload(doc._id))?.status).toBe("ready");
+  });
+});
+
+describe("BM25 corpus stats and chunk filter fields", () => {
+  const sums = async (userId: Types.ObjectId) => {
+    const chunks = await ChunkModel.find({ userId }).lean();
+    return { chunkCount: chunks.length, totalLength: chunks.reduce((s, c) => s + c.length, 0) };
+  };
+
+  it("adds a newly ready item's chunks and lengths to its owner's stats only", async () => {
+    const doc = await newNote();
+    await processorWith()(job(doc));
+    const expected = await sums(alice);
+    expect(expected.chunkCount).toBeGreaterThan(0);
+    expect(await getCorpusStats(alice)).toEqual(expected);
+    expect(await getCorpusStats(bob)).toEqual({ chunkCount: 0, totalLength: 0 });
+  });
+
+  it("replaces, not adds, the counts when an item is reprocessed", async () => {
+    const doc = await newNote();
+    await processorWith()(job(doc));
+    const edited = await DocumentModel.findOneAndUpdate(
+      { _id: doc._id },
+      {
+        $set: { noteText: "Short replacement text.", status: "queued" },
+        $inc: { activeVersion: 1 },
+      },
+      { returnDocument: "after" },
+    ).lean();
+    if (!edited) throw new Error("missing");
+    await processorWith()(job(edited));
+    expect(await getCorpusStats(alice)).toEqual(await sums(alice));
+    expect((await getCorpusStats(alice)).chunkCount).toBe(1);
+  });
+
+  it("can recompute stats from live chunks to repair drift", async () => {
+    await processorWith()(job(await newNote()));
+    await processorWith()(job(await newNote({ noteText: "Another note about rank fusion." })));
+    const correct = await getCorpusStats(alice);
+    await CorpusStatsModel.updateOne(
+      { userId: alice },
+      { $set: { chunkCount: 999, totalLength: 1 } },
+    );
+    // A leftover chunk from an abandoned version must not be counted.
+    const [first] = await DocumentModel.find({ userId: alice }).lean();
+    await ChunkModel.collection.insertOne({
+      userId: alice,
+      documentId: first?._id,
+      ingestVersion: 7,
+      chunkIndex: 0,
+      length: 50,
+    });
+    expect(await recomputeCorpusStats(alice)).toEqual(correct);
+    expect(await getCorpusStats(alice)).toEqual(correct);
+  });
+
+  it("copies tag and collection edits made during processing onto the new chunks", async () => {
+    const doc = await newNote();
+    const collectionId = new Types.ObjectId();
+    await processorWith({
+      embeddings: embeddingsThat(() =>
+        DocumentModel.updateOne(
+          { _id: doc._id },
+          { $set: { tags: ["edited"], collectionIds: [collectionId] } },
+        ),
+      ),
+    })(job(doc));
+    const chunks = await chunksOf(doc._id);
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const chunk of chunks) {
+      expect(chunk.tags).toEqual(["edited"]);
+      expect(chunk.collectionIds).toEqual([collectionId]);
+    }
   });
 });
