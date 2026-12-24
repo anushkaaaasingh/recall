@@ -7,6 +7,10 @@ export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export const DOCUMENT_STATUSES = ["queued", "processing", "ready", "failed"] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
+/** What the worker is doing while a document is "processing", in order. Real stages, not estimates. */
+export const PROCESSING_STAGES = ["extracting", "chunking", "embedding", "indexing"] as const;
+export type ProcessingStage = (typeof PROCESSING_STAGES)[number];
+
 export const TITLE_MAX_LENGTH = 300;
 export const DESCRIPTION_MAX_LENGTH = 2000;
 export const TAG_MAX_LENGTH = 40;
@@ -175,6 +179,8 @@ export const documentSummarySchema = z.strictObject({
   mimeType: z.string().optional(),
   sizeBytes: z.number().int().nonnegative().optional(),
   pageCount: z.number().int().nonnegative().optional(),
+  chunkCount: z.number().int().nonnegative().optional(),
+  canonicalUrl: z.string().optional(),
   tags: z.array(z.string()),
   collectionIds: z.array(z.string()),
   processingStage: z.string().optional(),
