@@ -136,3 +136,13 @@ Approved decisions with their rationale. Proposals and alternatives are in `docs
 - **Delete confirmations are inline panels, not `window.confirm`.** Focus moves to Cancel when the panel opens and returns to the trigger when it closes. The copy says what is and isn't removed (a collection's items are kept).
 - **Unknown, deleted and other users' item ids all show "Item not found"**, matching the API's single 404.
 - **External source links** open in a new tab with `rel="noopener noreferrer nofollow"`.
+
+## 2026-12-24 — Task 3.1 text primitives
+
+- **Started before the Week 3 card was answered.** This task uses only the defaults proposed in D20 (chunk sizes) and D21 (tokeniser), and both are constructor options or constants, so a different answer changes values, not code. It needs none of D16–D19 or D22.
+- **Code lives in `apps/server/src/ingestion/text/`** (server-only, pure functions, no I/O). Search queries in Week 4 use the same `tokenize`, so keyword matching on chunks and queries can't drift apart.
+- **Offsets refer to the cleaned text.** Raw extracted text is never stored (gap 5), so the cleaned text is the only reference point. Each chunk stores its own text for citations.
+- **Single line breaks are kept** as weak chunk boundaries. Notes use them for lists. Words hyphenated across a PDF line break are not re-joined, because that would also join real compounds ("well-known").
+- **Chunk boundary choice:** in the window from 60% of the target up to the maximum, the strongest boundary type wins (paragraph, then line, sentence, clause, word), and among those the one closest to the target. Text with no spaces is hard-cut at the target. The overlap is moved forward to start on a word.
+- **Options are validated:** target at least 100, max at least target, overlap at most half the target. Invalid settings fail at startup, not mid-ingestion.
+- **Tokeniser:** NFKC, lower case, inner apostrophes dropped, runs of Unicode letters, marks and digits. Removes a 33-word stop list and single Latin letters, and skips tokens over 64 characters. No stemming yet (Week 6 evaluation). Scripts without spaces (Chinese, Japanese, Thai) tokenise poorly, and semantic search covers them.
