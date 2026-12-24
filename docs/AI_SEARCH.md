@@ -91,6 +91,12 @@ Decide and document tokenisation, case normalisation, punctuation handling, and 
 - Return stable chunk/document IDs and similarity scores.
 - Keep a development fallback clearly labelled if Atlas Vector Search is not configured.
 
+**As implemented (Task 4.4, `apps/server/src/search/semantic.ts`, D26, D27):**
+
+- **Query side:** the query is embedded with the configured provider. `$vectorSearch` pre-filters on `userId`, `live`, `embeddingModel` (so vectors from another model are never compared) and the search filters. "All tags" becomes one `$eq` per tag. `numCandidates = clamp(10 × limit, 100, 10000)`. Scores are Atlas's cosine `vectorSearchScore` (0–1).
+- **No silent fallback:** Atlas answers a query on a missing or still-building index with no results, which would look like "no matches". So search first checks the index state (cached for 30s when ready) and raises `SemanticUnavailableError` with the reason: `unsupported`, `missing`, `outdated` or `building`. Local development uses Atlas Local (Docker), so no separate fallback is needed.
+- **Query vector cache:** an in-process LRU (`search/queryCache.ts`), 500 entries, 1-hour TTL, keyed by model and whitespace-normalised query, storing frozen copies. It holds vectors, not results, so it never needs invalidating when the library changes.
+
 ## 7. Hybrid retrieval: Reciprocal Rank Fusion
 
 RRF combines ranked lists without requiring their raw scores to be calibrated:

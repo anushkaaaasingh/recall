@@ -12,6 +12,8 @@ export const VECTOR_FILTER_FIELDS = [
   "documentId",
   "ingestVersion",
   "live",
+  // Vectors from different models are never compared (AI_SEARCH §4): queries filter on it.
+  "embeddingModel",
   "type",
   "tags",
   "collectionIds",
@@ -44,8 +46,8 @@ export class VectorSearchUnsupportedError extends Error {
   }
 }
 
-/** Plain mongod (and mongodb-memory-server) reject search index commands. */
-function isUnsupported(err: unknown): boolean {
+/** Plain mongod (and mongodb-memory-server) reject search index commands and `$vectorSearch`. */
+export function isVectorSearchUnsupported(err: unknown): boolean {
   const e = err as { code?: number; codeName?: string; message?: string };
   return (
     e.code === 59 || // CommandNotFound
@@ -118,7 +120,7 @@ export async function ensureVectorIndex(
       outcome = "unchanged";
     }
   } catch (err) {
-    if (isUnsupported(err)) throw new VectorSearchUnsupportedError(err);
+    if (isVectorSearchUnsupported(err)) throw new VectorSearchUnsupportedError(err);
     throw err;
   }
 
@@ -153,4 +155,34 @@ async function waitUntil(
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
+}
+
+export type VectorIndexState = "ready" | "missing" | "building" | "outdated" | "unsupported";
+
+/**
+ * Whether `$vectorSearch` can be trusted right now. Atlas answers a query on a missing or
+ * still-building index with no results rather than an error, which would look like "nothing
+ * found", so search checks this first (D27) and says what is wrong instead.
+ */
+export async function vectorIndexState(
+  connection: Connection,
+  dimensions: number,
+): Promise<VectorIndexState> {
+  const db = connection.db;
+  if (!db) throw new Error("MongoDB is not connected");
+  let index: SearchIndexInfo | undefined;
+  try {
+    [index] = (await db
+      .collection(CHUNKS_COLLECTION)
+      .listSearchIndexes(VECTOR_INDEX_NAME)
+      .toArray()) as SearchIndexInfo[];
+  } catch (err) {
+    if (isVectorSearchUnsupported(err)) return "unsupported";
+    throw err;
+  }
+  if (!index) return "missing";
+  if (!sameDefinition(index, vectorIndexDefinition(dimensions))) return "outdated";
+  const ready =
+    index.queryable === true && (index.status === undefined || index.status === "READY");
+  return ready ? "ready" : "building";
 }
