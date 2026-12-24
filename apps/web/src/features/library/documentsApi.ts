@@ -3,10 +3,15 @@ import {
   documentDetailSchema,
   documentSummarySchema,
   paginatedSchema,
+  type CollectionWithCount,
+  type CreateCollectionInput,
   type CreateNoteInput,
   type CreateUrlDocumentInput,
+  type DocumentDetail,
   type DocumentStatus,
   type ListDocumentsQuery,
+  type UpdateCollectionInput,
+  type UpdateDocumentInput,
   type UploadPdfFields,
 } from "@recall/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +29,8 @@ export const collectionKeys = { all: ["collections"] as const };
 const listSchema = paginatedSchema(documentSummarySchema);
 const detailEnvelope = z.object({ document: documentDetailSchema });
 const collectionsEnvelope = z.object({ items: z.array(collectionWithCountSchema) });
+const collectionEnvelope = z.object({ collection: collectionWithCountSchema });
+const noContent = z.undefined();
 
 /** Builds the query string, leaving out defaults and empty values so URLs stay short. */
 export function toSearch(query: Partial<ListDocumentsQuery>): string {
@@ -115,5 +122,120 @@ export function useUploadPdf() {
       });
     },
     onSuccess: () => invalidate(),
+  });
+}
+
+export function useDocument(id: string) {
+  return useQuery({
+    queryKey: documentKeys.detail(id),
+    queryFn: ({ signal }) =>
+      apiRequest(`/documents/${encodeURIComponent(id)}`, { schema: detailEnvelope, signal }),
+    select: (data) => data.document,
+  });
+}
+
+/**
+ * Metadata edits show at once and roll back if the server refuses them.
+ * New note text is not applied optimistically: it changes processing state,
+ * so the screen waits for the server's version.
+ */
+export function useUpdateDocument(id: string) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateLibrary();
+  const key = documentKeys.detail(id);
+  return useMutation({
+    mutationFn: (input: UpdateDocumentInput) =>
+      apiRequest(`/documents/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: input,
+        schema: detailEnvelope,
+      }),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<{ document: DocumentDetail }>(key);
+      if (previous && input.noteText === undefined) {
+        const next: DocumentDetail = { ...previous.document };
+        if (input.title !== undefined) next.title = input.title;
+        if (input.tags !== undefined) next.tags = input.tags;
+        if (input.collectionIds !== undefined) next.collectionIds = input.collectionIds;
+        if (input.description === null) delete next.description;
+        else if (input.description !== undefined) next.description = input.description;
+        queryClient.setQueryData(key, { document: next });
+      }
+      return { previous };
+    },
+    onError: (_err, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(key, data);
+    },
+    onSettled: () => invalidate(),
+  });
+}
+
+export function useDeleteDocument(id: string) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateLibrary();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest(`/documents/${encodeURIComponent(id)}`, { method: "DELETE", schema: noContent }),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: documentKeys.detail(id) });
+      await invalidate();
+    },
+  });
+}
+
+export function useCreateCollection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCollectionInput) =>
+      apiRequest("/collections", { method: "POST", body: input, schema: collectionEnvelope }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
+  });
+}
+
+/** Renames show at once and roll back if the server refuses (e.g. a duplicate name). */
+export function useUpdateCollection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateCollectionInput }) =>
+      apiRequest(`/collections/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: input,
+        schema: collectionEnvelope,
+      }),
+    onMutate: async ({ id, input }) => {
+      await queryClient.cancelQueries({ queryKey: collectionKeys.all });
+      const previous = queryClient.getQueryData<{ items: CollectionWithCount[] }>(
+        collectionKeys.all,
+      );
+      if (previous && input.name !== undefined) {
+        const name = input.name;
+        queryClient.setQueryData(collectionKeys.all, {
+          items: previous.items.map((c) => (c.id === id ? { ...c, name } : c)),
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(collectionKeys.all, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
+  });
+}
+
+export function useDeleteCollection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/collections/${encodeURIComponent(id)}`, { method: "DELETE", schema: noContent }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
+        // Documents lose the membership.
+        queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+      ]),
   });
 }
