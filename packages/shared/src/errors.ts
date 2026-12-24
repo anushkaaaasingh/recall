@@ -9,6 +9,8 @@ export const ERROR_CODES = [
   "UNSUPPORTED_FILE_TYPE",
   "PROCESSING_FAILED",
   "RATE_LIMITED",
+  // A dependency the request needs is down or not set up (for example semantic search, D27).
+  "SERVICE_UNAVAILABLE",
   "INTERNAL_ERROR",
 ] as const;
 
