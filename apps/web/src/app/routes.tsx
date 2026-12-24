@@ -7,6 +7,7 @@ import { CollectionsPage } from "../features/collections/CollectionsPage";
 import { AddPage } from "../features/library/AddPage";
 import { DocumentPage } from "../features/library/DocumentPage";
 import { LibraryPage } from "../features/library/LibraryPage";
+import { SearchPage } from "../features/search/SearchPage";
 import { AppShell } from "./AppShell";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
           { path: "/library/add", element: <AddPage /> },
           { path: "/library/:id", element: <DocumentPage /> },
           { path: "/collections", element: <CollectionsPage /> },
+          { path: "/search", element: <SearchPage /> },
         ],
       },
     ],
