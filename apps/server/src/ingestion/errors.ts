@@ -28,6 +28,38 @@ export const INGESTION_ERRORS = {
     permanent: true,
     message: "This item has more text than Recall can process.",
   },
+  URL_BLOCKED: {
+    permanent: true,
+    message: "This link points to a private or local address, which Recall doesn't fetch.",
+  },
+  URL_UNREACHABLE: {
+    permanent: false,
+    message: "We couldn't reach this page. Check the link, or try again later.",
+  },
+  URL_HTTP_ERROR: {
+    permanent: true,
+    message: "The website refused the request (it may need a login or block automated access).",
+  },
+  URL_SERVER_ERROR: {
+    permanent: false,
+    message: "The website had a problem returning this page. Try again later.",
+  },
+  URL_TOO_MANY_REDIRECTS: {
+    permanent: true,
+    message: "This link redirects too many times.",
+  },
+  URL_TOO_LARGE: {
+    permanent: true,
+    message: "This page is larger than Recall can download.",
+  },
+  URL_UNSUPPORTED_TYPE: {
+    permanent: true,
+    message: "This link isn't a web page or PDF, so Recall can't read it.",
+  },
+  URL_NO_CONTENT: {
+    permanent: true,
+    message: "We couldn't find readable text on this page. It may need JavaScript or a login.",
+  },
 } as const satisfies Record<string, { permanent: boolean; message: string }>;
 
 export type IngestionErrorCode = keyof typeof INGESTION_ERRORS;
