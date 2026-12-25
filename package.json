@@ -17,7 +17,9 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
     "db:indexes": "pnpm --filter @recall/server db:indexes",
-    "smoke:embeddings": "pnpm --filter @recall/server smoke:embeddings"
+    "smoke:embeddings": "pnpm --filter @recall/server smoke:embeddings",
+    "smoke:chat": "pnpm --filter @recall/server smoke:chat",
+    "calibrate:semantic": "pnpm --filter @recall/server calibrate:semantic"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
