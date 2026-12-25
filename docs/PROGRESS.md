@@ -28,6 +28,69 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 5.2: chat provider
+
+**Goal:** a provider-agnostic `ChatProvider`, with a Claude adapter that returns structured, schema-checked answers, a deterministic test provider, and validated env vars.
+
+**Done:**
+
+- **New `apps/server/src/ai/chat/`:**
+  - `types.ts`: the interface, the answer schema `{ answer, citationIds, insufficientEvidence }`, and `ChatError` with fixed user messages.
+  - `anthropic.ts`: one `beta.messages.parse` request with structured output, effort, `fallbacks: "default"`, a timeout and 2 SDK retries. It accepts only `end_turn` with valid output, and maps every error and stop reason (see DECISIONS).
+  - `testProvider.ts`: cites the `[S1]`-style labels it is given and reports insufficient evidence when there are none.
+  - `index.ts`: `createChatProvider`. Without a key the API still starts, and questions get `CHAT_NOT_CONFIGURED`.
+- **`config/env.ts` (API only):**
+  - `CHAT_PROVIDER` (`anthropic` or `test`; `test` is refused in production);
+  - `CHAT_MODEL` (`claude-opus-5-6`);
+  - `CHAT_EFFORT` (`medium`);
+  - `CHAT_MAX_OUTPUT_TOKENS` (8000);
+  - `CHAT_TIMEOUT_MS` (60000);
+  - `ANTHROPIC_API_KEY`.
+- **Also:** `.env.example` updated. Not wired into routes yet; that happens in Task 5.4.
+
+**Tests:** 17 new.
+
+- `test/ai/chat.test.ts` (16) covers:
+  - the exact wire request (model, max_tokens, `fallbacks`, the beta header, effort, the JSON schema's required keys, and no sampling or thinking fields);
+  - the bearer key;
+  - the model reported after a fallback;
+  - refusal, max_tokens, schema_enforcement_failed and pause_turn are never used;
+  - output that doesn't match the schema;
+  - HTTP 400, 401, 403, 429 and 529 each mapped, with no upstream text or key in messages;
+  - network errors;
+  - the unconfigured provider;
+  - the factory;
+  - the test provider.
+- `test/env.test.ts` (+1): validation, and the production refusal of `test`.
+- Everything runs on a fake `fetch`, with no network.
+
+**Changed files:**
+
+- `apps/server/src/ai/chat/{types,anthropic,testProvider,index}.ts` (new)
+- `apps/server/src/config/env.ts`
+- tests: `apps/server/test/ai/chat.test.ts` (new), `apps/server/test/env.test.ts`
+- dependencies: `apps/server/package.json` (`@anthropic-ai/sdk` 1.25.0), `pnpm-lock.yaml` (with `pnpm dedupe`)
+- config: `.env.example`
+- docs: `DECISIONS`, `PHASE5_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm --filter @recall/server add @anthropic-ai/sdk@1.25.0
+pnpm typecheck      # web failed (jest-dom matchers missing) after the install; fixed with `pnpm dedupe`, then 3 packages: Done
+pnpm format:check   # clean
+pnpm lint           # 0 problems (after typing an SDK status field)
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # shared 66, web 81, server 489: 636/636
+```
+
+**Known issues:**
+
+- **No real Claude call yet.** One will happen through `pnpm smoke:chat` (Task 5.6), which needs your key.
+
+**Next exact task:**
+
+- **Task 5.3:** retrieval and context. That covers `ai/context.ts` (hybrid top 8, document scope, a 6,000-token budget, S1..Sn labels) and `ai/prompt.ts` (the AI_SEARCH §9 rules, with passages as untrusted data).
+
 ### 2026-12-25 — Task 5.1: conversations
 
 **Goal:** store conversations and messages, with an owner-only conversation API, ready for `POST /ai/ask` in Task 5.4.
