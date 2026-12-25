@@ -15,7 +15,16 @@ import { toPublicUser, User } from "./user.model";
 export type AuthEnv = Pick<
   Env,
   "SESSION_TTL_DAYS" | "COOKIE_SECURE" | "AUTH_RATE_LIMIT_MAX" | "AUTH_RATE_LIMIT_WINDOW_MINUTES"
->;
+> &
+  Partial<Pick<Env, "SIGNUP_ALLOWLIST">>;
+
+/** D40: with no allowlist anyone may sign up; otherwise the email or its @domain must be listed. */
+export function isSignupAllowed(email: string, allowlist: readonly string[] | undefined): boolean {
+  if (!allowlist) return true;
+  const normalized = email.trim().toLowerCase();
+  const domain = normalized.slice(normalized.lastIndexOf("@"));
+  return allowlist.includes(normalized) || allowlist.includes(domain);
+}
 
 const INVALID_CREDENTIALS = () =>
   new AppError(401, "UNAUTHENTICATED", "Incorrect email or password.");
@@ -39,6 +48,13 @@ export function authRouter(env: AuthEnv, redis?: Redis): Router {
 
   router.post("/signup", limiter, async (req, res) => {
     const input = parseInput(signupSchema, req.body);
+    if (!isSignupAllowed(input.email, env.SIGNUP_ALLOWLIST)) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Signup is invite-only right now. Ask the person running this Recall to add your email.",
+      );
+    }
     const passwordHash = await hashPassword(input.password);
 
     let user;

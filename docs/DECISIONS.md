@@ -394,3 +394,12 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Prices live in `eval/pricing.ts`** with their source and date. An unknown model's cost is reported as unknown rather than guessed. A failed call makes the total unknown, because it may have been billed without usage being reported.
 - **Citation precision is a lower bound.** It is measured against anchor labels, which mark one passage per fact.
 - **Only the dry run has been run here.** There is no Anthropic key in this environment, so the first real numbers come from a run on your machine.
+
+## 2026-12-25 — Local only, zero cost; Task 6.4 limits
+
+- **Recall runs on the user's own computer, at zero cost** (decided in this thread, 2026-12-25): "no not online", then "zero cost", then "Free local models (Ollama)" on the decision card. This replaces parts of earlier decisions:
+  - **D37 (hosting) is withdrawn.** Nothing is deployed, so there's no Render, Vercel, Atlas, Redis or R2 bill. PHASE6_PLAN Task 6.5 becomes a one-command local setup instead of a deployment.
+  - **D16 and D30 (Voyage embeddings, Claude answers) change to local models served by Ollama,** behind the existing provider interfaces, in the next task. Voyage and Claude stay available as options.
+- **D40 signup allowlist:** implemented as approved, but it matters less now. On a personal computer it stays unset, which means open signup. `SIGNUP_ALLOWLIST` takes emails or `@domain` entries, matched case-insensitively, and is checked before the password is hashed or anything is stored. Env errors name the entry's position, never its value. The production rule (refuse to start without a list unless `SIGNUP_OPEN=true`) is kept, because it costs nothing and protects anyone who later hosts it.
+- **D41 daily cap:** `ASK_DAILY_LIMIT` (default 100) runs as a second limiter after the per-minute one, per user, stored in Redis. The window is 24 hours from the first question in it, not a calendar day. With local models it limits machine load rather than money.
+- **Conversation paging:** the API already paged; the Ask sidebar now loads 50 at a time with "Show more".

@@ -27,7 +27,14 @@ import {
 } from "./conversation.model";
 import { findOwnedConversation } from "./conversation.routes";
 
-export type AskDeps = { chat: ChatProvider; semantic: SemanticSearch };
+export type AskDeps = {
+  chat: ChatProvider;
+  semantic: SemanticSearch;
+  /** D41: questions per user per 24 hours. */
+  dailyLimit?: number;
+};
+
+export const DEFAULT_ASK_DAILY_LIMIT = 100;
 
 /** Re-exported for existing importers; defined with the shared answer logic. */
 export { NO_EVIDENCE_ANSWER };
@@ -66,8 +73,18 @@ export function askRouter(deps: AskDeps, redis?: Redis): Router {
     perUser: true,
     message: "Too many questions. Please wait a minute and try again.",
   });
+  // D41: a cost cap. The window starts with the first question and lasts 24 hours.
+  const dailyLimit = deps.dailyLimit ?? DEFAULT_ASK_DAILY_LIMIT;
+  const daily = createRateLimiter({
+    name: "ask-daily",
+    limit: dailyLimit,
+    windowMinutes: 24 * 60,
+    redis,
+    perUser: true,
+    message: `You've reached the limit of ${String(dailyLimit)} questions in 24 hours. Please try again tomorrow.`,
+  });
 
-  router.post("/", limiter, async (req, res) => {
+  router.post("/", limiter, daily, async (req, res) => {
     const { userId } = getAuth(req);
     const input = parseInput(askRequestSchema, req.body);
     const started = Date.now();

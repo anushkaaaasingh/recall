@@ -345,4 +345,15 @@ describe("POST /api/ai/ask", () => {
     // Another user isn't affected.
     expect((await ask(bob, { question: "" })).status).toBe(400);
   });
+
+  it("caps questions per user per 24 hours (D41)", async () => {
+    app = buildTestApp({ chat, env: { ASK_DAILY_LIMIT: 2 } });
+    expect((await ask(ada, { question: "first" })).status).toBe(201);
+    expect((await ask(ada, { question: "second" })).status).toBe(201);
+    const capped = await ask(ada, { question: "third" });
+    expect(capped.status).toBe(429);
+    expect(JSON.stringify(capped.body)).toMatch(/limit of 2 questions in 24 hours/);
+    // Each user has their own allowance.
+    expect((await ask(bob, { question: "first" })).status).toBe(201);
+  });
 });
