@@ -311,3 +311,20 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
   - citations carry an `index` and a required `excerpt` snapshot;
   - conversations carry `messageCount` and an optional `documentId`;
   - messages store `model` and `usage` for cost reporting, which the API never returns.
+
+## 2026-12-25 — Task 5.2 chat provider
+
+- **The Anthropic SDK is `@anthropic-ai/sdk` 1.25.0.** Requests use `client.beta.messages.parse` with:
+  - structured output (`output_config.format`, from a Zod schema);
+  - explicit `effort`;
+  - no sampling parameters (current models reject them);
+  - the SDK's default of 2 retries, with backoff, for connection errors, 429 and 5xx.
+- **Refusal fallback is on: `fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta.** When a request is declined by a safety classifier, the API re-runs it inside the same call on a model it picks for that refusal category. The answer records which model actually answered. This is Anthropic's recommended default for current models. Turn it off by removing the two fields in `ai/chat/anthropic.ts`.
+- **A response is used only when `stop_reason` is `end_turn` and the output parses against the schema.**
+  - `refusal` → `CHAT_REFUSED` (422).
+  - `max_tokens`, `schema_enforcement_failed` or any other stop, a cut-off answer or output that doesn't match the schema → `CHAT_BAD_OUTPUT` (502).
+  - Auth failures → 503; 429 → 503 "busy"; 5xx and network errors → 503; other 4xx → 502.
+  - Each has a fixed user message, and provider bodies are never echoed.
+- **Deviation:** `CHAT_MAX_OUTPUT_TOKENS` defaults to 8000, not 2000. With adaptive thinking, thinking tokens count toward the limit, and a cut-off response is discarded. So a low cap would waste paid calls rather than save money. The prompt (Task 5.3) keeps answers short.
+- **Dependency note:** the SDK brings in `@opentelemetry/api`. That gave vitest a second peer variant, which broke jest-dom's types in the web app. `pnpm dedupe` fixed it, and the lockfile now has one vitest variant again.
+- **Auth detail:** SDK 1.x sends the API key as `Authorization: Bearer …`. The key is read only from `ANTHROPIC_API_KEY`, and the app still starts without it: questions then return `CHAT_NOT_CONFIGURED` (503).
