@@ -73,31 +73,44 @@ function ConversationList() {
             Try again
           </Button>
         </div>
-      ) : conversations.data.items.length === 0 ? (
+      ) : conversations.data.pages[0]?.items.length === 0 ? (
         <p className="text-sm text-ink-muted">No conversations yet.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
-          {conversations.data.items.map((conversation) => (
-            <li key={conversation.id}>
-              <NavLink
-                to={`/ask/${conversation.id}`}
-                className={({ isActive }) =>
-                  `flex min-h-11 flex-col justify-center rounded-md px-3 py-2 text-sm ${
-                    isActive
-                      ? "bg-surface font-semibold text-ink shadow-sm"
-                      : "text-ink-muted hover:bg-surface hover:text-ink"
-                  }`
-                }
-              >
-                <span className="truncate">{conversation.title}</span>
-                <span className="text-xs font-normal text-ink-muted">
-                  {formatDate(conversation.updatedAt)}
-                  {conversation.documentId ? " · One item" : ""}
-                </span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="flex flex-col gap-1">
+            {conversations.data.pages
+              .flatMap((page) => page.items)
+              .map((conversation) => (
+                <li key={conversation.id}>
+                  <NavLink
+                    to={`/ask/${conversation.id}`}
+                    className={({ isActive }) =>
+                      `flex min-h-11 flex-col justify-center rounded-md px-3 py-2 text-sm ${
+                        isActive
+                          ? "bg-surface font-semibold text-ink shadow-sm"
+                          : "text-ink-muted hover:bg-surface hover:text-ink"
+                      }`
+                    }
+                  >
+                    <span className="truncate">{conversation.title}</span>
+                    <span className="text-xs font-normal text-ink-muted">
+                      {formatDate(conversation.updatedAt)}
+                      {conversation.documentId ? " · One item" : ""}
+                    </span>
+                  </NavLink>
+                </li>
+              ))}
+          </ul>
+          {conversations.hasNextPage ? (
+            <Button
+              variant="secondary"
+              disabled={conversations.isFetchingNextPage}
+              onClick={() => void conversations.fetchNextPage()}
+            >
+              {conversations.isFetchingNextPage ? "Loading…" : "Show more"}
+            </Button>
+          ) : null}
+        </>
       )}
     </>
   );

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectMongo, disconnectMongo } from "../src/db/mongo";
+import { isSignupAllowed } from "../src/modules/auth/auth.routes";
 import { SESSION_COOKIE } from "../src/modules/auth/cookies";
 import { Session } from "../src/modules/auth/session.model";
 import { hashToken } from "../src/modules/auth/session.service";
@@ -49,6 +50,38 @@ async function signUp(app: App, body = ada) {
   expect(res.status).toBe(201);
   return cookiePair(sessionCookie(res));
 }
+
+describe("signup allowlist (D40)", () => {
+  it("matches listed emails and @domains, case-insensitively", () => {
+    const list = ["ana@example.com", "@team.example"];
+    expect(isSignupAllowed("Ana@Example.com", list)).toBe(true);
+    expect(isSignupAllowed("bo@team.example", list)).toBe(true);
+    expect(isSignupAllowed("bo@example.com", list)).toBe(false);
+    expect(isSignupAllowed("eve@evilteam.example", list)).toBe(false);
+    expect(isSignupAllowed("anyone@anywhere.example", undefined)).toBe(true);
+  });
+
+  it("refuses unlisted emails before creating anything, and admits listed ones", async () => {
+    const app = buildTestApp({ env: { SIGNUP_ALLOWLIST: ["@invited.example"] } });
+    const refused = await post(app, "/api/auth/signup").send({
+      name: "Eve",
+      email: "eve@elsewhere.example",
+      password: "correct horse battery",
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ error: { code: "FORBIDDEN" } });
+    expect(refused.body.error.message).toMatch(/invite-only/);
+    expect(refused.headers["set-cookie"]).toBeUndefined();
+    expect(await User.countDocuments({ email: "eve@elsewhere.example" })).toBe(0);
+
+    const admitted = await post(app, "/api/auth/signup").send({
+      name: "Ivy",
+      email: "Ivy@Invited.example",
+      password: "correct horse battery",
+    });
+    expect(admitted.status).toBe(201);
+  });
+});
 
 describe("POST /api/auth/signup", () => {
   it("creates the user, signs them in and returns only public fields", async () => {

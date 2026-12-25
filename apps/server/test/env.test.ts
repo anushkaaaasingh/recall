@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EnvValidationError, loadEnv, loadWorkerEnv } from "../src/config/env";
 
-/** Production requires S3 storage; these complete it so other rules can be tested alone. */
+/** Production requires S3 storage and a signup rule; these complete it so other rules can be tested alone. */
 const prodStorage = {
+  SIGNUP_OPEN: "true",
   STORAGE_DRIVER: "s3",
   S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
   S3_BUCKET: "recall",
@@ -41,6 +42,8 @@ describe("loadEnv", () => {
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MINUTES: 15,
       MAX_UPLOAD_MB: 25,
+      SIGNUP_OPEN: false,
+      ASK_DAILY_LIMIT: 100,
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_DIR: ".data/uploads",
       S3_REGION: "auto",
@@ -115,6 +118,42 @@ describe("loadEnv", () => {
       expect(problemsFor({ ...base, CLIENT_ORIGIN: origin })[0]).toMatch(/^CLIENT_ORIGIN/);
     },
   );
+
+  it("parses the signup allowlist and the daily question limit (D40, D41)", () => {
+    const env = loadEnv({
+      ...base,
+      SIGNUP_ALLOWLIST: " Ana@Example.com, @team.example ,",
+      ASK_DAILY_LIMIT: "25",
+    });
+    expect(env.SIGNUP_ALLOWLIST).toEqual(["ana@example.com", "@team.example"]);
+    expect(env.ASK_DAILY_LIMIT).toBe(25);
+    const defaults = loadEnv(base);
+    expect(defaults.SIGNUP_ALLOWLIST).toBeUndefined();
+    expect(defaults.ASK_DAILY_LIMIT).toBe(100);
+    expect(loadEnv({ ...base, SIGNUP_ALLOWLIST: " , " }).SIGNUP_ALLOWLIST).toBeUndefined();
+  });
+
+  it("rejects malformed allowlist entries without echoing them", () => {
+    const problems = problemsFor({ ...base, SIGNUP_ALLOWLIST: "ana@example.com,not-an-email" });
+    expect(problems).toEqual(["SIGNUP_ALLOWLIST: Entry 2 isn't an email or an @domain."]);
+    expect(problemsFor({ ...base, ASK_DAILY_LIMIT: "0" })[0]).toMatch(/^ASK_DAILY_LIMIT/);
+  });
+
+  it("refuses open signup in production unless chosen on purpose", () => {
+    const prod = {
+      ...base,
+      ...prodStorage,
+      NODE_ENV: "production",
+      CLIENT_ORIGIN: "https://recall.app",
+    };
+    expect(problemsFor({ ...prod, SIGNUP_OPEN: "false" })).toEqual([
+      expect.stringMatching(/^SIGNUP_ALLOWLIST: Required in production/),
+    ]);
+    expect(
+      loadEnv({ ...prod, SIGNUP_OPEN: "false", SIGNUP_ALLOWLIST: "@x.example" }).SIGNUP_OPEN,
+    ).toBe(false);
+    expect(loadEnv(prod).SIGNUP_OPEN).toBe(true);
+  });
 
   it("requires secure cookies in production", () => {
     const problems = problemsFor({
