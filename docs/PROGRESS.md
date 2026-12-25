@@ -28,6 +28,14 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Fix: answer maths and stray "\n" text
+
+- **Found on the owner's Mac:** a CTMC answer from gemma4:e4b showed literal `\n\n` and raw TeX (`$\pi_i q_{ij}$`).
+- **Cause:** the local model escaped newlines twice in its JSON reply, and the Ask screen had no maths rendering.
+- **Fix:** `normalizeAnswerText` (shared) turns a literal `\n` into a line break unless a lowercase letter follows, so `\nu` and `\neq` survive. The server applies it before saving, and the web app applies it when showing an answer, so already-saved answers are repaired. Maths is rendered with KaTeX (`trust: false`, errors shown as source). The prompt now asks for LaTeX between `$…$` and `$$…$$`.
+- **Changed:** `packages/shared/src/text/answerText.ts` (+test), `apps/server/src/ai/answer.ts`, `apps/server/src/ai/prompt.ts`, `apps/web/src/features/ask/AnswerText.tsx` (+test), `apps/web/package.json` (katex 0.19.1).
+- **Checks:** typecheck, lint and format pass. Tests: shared 75/75 and web 94/94 pass, and server 517 pass. The 3 server files that need Docker (semantic search, storage, vector index) couldn't start here because Docker wasn't running in this workspace; CI runs them. The web bundle grew by about 260 KB (KaTeX).
+
 ### 2026-12-25 — Task 6.5 (local): one-command start
 
 **Goal:** run Recall on the user's computer with one command, at zero cost (it replaces the deployment task).
