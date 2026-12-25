@@ -28,6 +28,13 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Open the original PDF
+
+- **Found on the owner's Mac:** the matched passage from a CTMC PDF reads "pijnuj = Σi != j piiqij". The PDF's text layer lost the subscripts and Greek letters (π_j ν_j), and that can't be recovered from the extracted text.
+- **Added:** `GET /api/documents/:id/file`, which serves the original PDF to its owner only, with the same 404 for anything else. The item page and the matched passage now have "Open the original PDF (at page N)" links that open it in the browser's PDF viewer. The passage view says that extracted text can garble formulas.
+- **Changed:** `apps/server/src/modules/documents/document.routes.ts`, `apps/server/test/documents-create.test.ts` (+2 tests), `apps/web/src/features/search/MatchedPassage.tsx`, `apps/web/src/features/library/DocumentPage.tsx`, `apps/web/src/features/search/search.test.tsx`, `docs/API_SPEC.md`.
+- **Checks:** typecheck, lint and format pass. Server `documents-create.test.ts` 35/35 and web 94/94 pass. Not checked here: whether the PDF actually opens in Chrome or Safari, because headless Chromium downloads PDFs instead of showing them.
+
 ### 2026-12-25 — Fix: answer maths and stray "\n" text
 
 - **Found on the owner's Mac:** a CTMC answer from gemma4:e4b showed literal `\n\n` and raw TeX (`$\pi_i q_{ij}$`).

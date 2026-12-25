@@ -7,7 +7,7 @@ import { TextArea } from "../../components/ui/TextArea";
 import { TextField } from "../../components/ui/TextField";
 import { ApiClientError } from "../../lib/api";
 import { useFormErrors } from "../auth/useFormErrors";
-import { MatchedPassage } from "../search/MatchedPassage";
+import { MatchedPassage, originalFileUrl } from "../search/MatchedPassage";
 import { useCollections, useDeleteDocument, useDocument, useUpdateDocument } from "./documentsApi";
 import { CollectionPicker, parseTags, selectedCollections, TagsField } from "./formFields";
 import { RetryProcessing } from "./RetryProcessing";
@@ -130,6 +130,16 @@ function DocumentView({ doc }: { doc: DocumentDetail }) {
           {indexed ? <p className="text-sm text-ink-muted">Indexed: {indexed}</p> : null}
         </div>
         {canRetryProcessing(doc) ? <RetryProcessing id={doc.id} title={doc.title} /> : null}
+        {doc.type === "pdf" ? (
+          <a
+            href={originalFileUrl(doc.id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${linkClass} inline-flex min-h-11 items-center`}
+          >
+            Open the original PDF<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        ) : null}
         {doc.status === "ready" ? (
           <Link
             to={`/ask?documentId=${doc.id}`}
@@ -140,7 +150,9 @@ function DocumentView({ doc }: { doc: DocumentDetail }) {
         ) : null}
       </div>
       {isInProgress(doc) ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
-      {chunkId ? <MatchedPassage documentId={doc.id} chunkId={chunkId} /> : null}
+      {chunkId ? (
+        <MatchedPassage documentId={doc.id} chunkId={chunkId} isPdf={doc.type === "pdf"} />
+      ) : null}
       <DetailsForm doc={doc} />
       {doc.type === "note" ? <NoteTextForm doc={doc} /> : null}
       <DeleteSection doc={doc} />
