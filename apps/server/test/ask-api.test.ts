@@ -356,4 +356,24 @@ describe("POST /api/ai/ask", () => {
     // Each user has their own allowance.
     expect((await ask(bob, { question: "first" })).status).toBe(201);
   });
+
+  it("sends fewer passages when CHAT_CONTEXT_TOKENS is lowered", async () => {
+    const long = "Reciprocal rank fusion merges rankings. ".repeat(40);
+    for (let i = 0; i < 4; i += 1) await note(ada, `Fusion ${String(i)}`, long);
+    const count = async (contextTokens?: number) => {
+      const provider = new TestChatProvider();
+      app = buildTestApp({
+        chat: provider,
+        ...(contextTokens ? { env: { CHAT_CONTEXT_TOKENS: contextTokens } } : {}),
+      });
+      expect((await ask(ada, { question: "reciprocal rank fusion" })).status).toBe(201);
+      const last = provider.calls[0]?.messages.at(-1)?.content ?? "";
+      return [...last.matchAll(/<source id="S\d+"/g)].length;
+    };
+    const full = await count();
+    const small = await count(1000);
+    expect(full).toBe(4);
+    expect(small).toBeLessThan(full);
+    expect(small).toBeGreaterThanOrEqual(1);
+  });
 });

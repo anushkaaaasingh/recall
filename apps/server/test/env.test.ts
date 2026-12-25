@@ -44,6 +44,9 @@ describe("loadEnv", () => {
       MAX_UPLOAD_MB: 25,
       SIGNUP_OPEN: false,
       ASK_DAILY_LIMIT: 100,
+      OLLAMA_URL: "http://127.0.0.1:11434",
+      OLLAMA_NUM_CTX: 16384,
+      CHAT_CONTEXT_TOKENS: 6000,
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_DIR: ".data/uploads",
       S3_REGION: "auto",
@@ -155,6 +158,24 @@ describe("loadEnv", () => {
     expect(loadEnv(prod).SIGNUP_OPEN).toBe(true);
   });
 
+  it("accepts local Ollama models and refuses mismatched model names", () => {
+    const env = loadEnv({
+      ...base,
+      EMBEDDING_PROVIDER: "ollama",
+      EMBEDDING_MODEL: "embeddinggemma",
+      EMBEDDING_DIMENSIONS: "768",
+      CHAT_PROVIDER: "ollama",
+      CHAT_MODEL: "qwen3.5:9b",
+    });
+    expect(env).toMatchObject({ OLLAMA_URL: "http://127.0.0.1:11434", OLLAMA_NUM_CTX: 16384 });
+    expect(problemsFor({ ...base, EMBEDDING_PROVIDER: "ollama" })).toEqual([
+      "EMBEDDING_MODEL: Set it to an Ollama embedding model, for example embeddinggemma.",
+    ]);
+    expect(problemsFor({ ...base, CHAT_PROVIDER: "ollama" })).toEqual([
+      "CHAT_MODEL: Set it to an Ollama chat model, for example qwen3.5:9b.",
+    ]);
+  });
+
   it("requires secure cookies in production", () => {
     const problems = problemsFor({
       ...base,
@@ -219,6 +240,7 @@ describe("loadWorkerEnv", () => {
       EMBEDDING_MODEL: "voyage-4-lite",
       EMBEDDING_DIMENSIONS: 1024,
       VOYAGE_BASE_URL: "https://ai.mongodb.com/v1",
+      OLLAMA_URL: "http://127.0.0.1:11434",
     });
   });
 

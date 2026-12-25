@@ -32,6 +32,8 @@ export type AskDeps = {
   semantic: SemanticSearch;
   /** D41: questions per user per 24 hours. */
   dailyLimit?: number;
+  /** Passage tokens per question (CHAT_CONTEXT_TOKENS). */
+  contextTokens?: number;
 };
 
 export const DEFAULT_ASK_DAILY_LIMIT = 100;
@@ -106,7 +108,12 @@ export function askRouter(deps: AskDeps, redis?: Redis): Router {
       answered = await answerQuestion(
         new Types.ObjectId(userId),
         { question: input.question, documentId, history },
-        { chat: deps.chat, semantic: deps.semantic, logger: req.log },
+        {
+          chat: deps.chat,
+          semantic: deps.semantic,
+          logger: req.log,
+          contextTokens: deps.contextTokens,
+        },
       );
     } catch (err) {
       if (err instanceof SearchUnavailableError) {
