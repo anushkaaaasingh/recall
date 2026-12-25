@@ -346,3 +346,10 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Cap check is atomic:** two message slots are reserved with a conditional update, so concurrent questions can't pass 200 messages.
 - **Scope:** a conversation stays scoped to an item while every question is about that item. Asking a follow-up about something else clears it.
 - **New error code `ANSWER_REFUSED` (422)** for model refusals, because rephrasing can help where a 5xx would suggest retrying. Other provider failures use `SERVICE_UNAVAILABLE` with `details.reason`.
+
+## 2026-12-25 — Task 5.5 Ask UI
+
+- **Routes:** `/ask` starts a conversation, `/ask?documentId=` scopes it to one item, and `/ask/:id` continues one. On wide screens the conversation list sits beside the thread. On phones, the list shows on `/ask` and a conversation has an "All conversations" link.
+- **No optimistic answers:** the question shows as pending while the server answers, and the saved turn replaces it. A failed question stays in the box with Try again. There's no Try again when retrying can't help: a full conversation, a refusal, or no API key.
+- **Citations:** `[n]` markers become links to the cited passage only when a citation with that number exists. Anything else stays plain text. All text is rendered as text, never HTML.
+- **Finding from the browser run:** with vector search working, a library with any items always returns its nearest passages. So the no-evidence path (no model call) only triggers for an empty library, or an item scope with no match, until `SEMANTIC_MIN_SCORE` is calibrated. Until then, unrelated questions still reach the model, which must report insufficient evidence itself. Calibration is in Task 5.6.
