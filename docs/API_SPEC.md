@@ -211,6 +211,17 @@ Optional:
 
 ## 6. Assistant
 
+### 6.1 Conversations (implemented, Task 5.1)
+
+All routes require sign-in. Another user's id, a missing id and a malformed id all get the same `404 NOT_FOUND`.
+
+- `GET /ai/conversations?page&limit&documentId` → `Paginated<{ id, title, documentId?, messageCount, createdAt, updatedAt }>`, newest activity first. `limit` is at most 50.
+- `GET /ai/conversations/:id` → `{ conversation, messages: [{ id, role, content, citations: [{ index, chunkId, documentId, title, pageStart?, pageEnd?, excerpt }], insufficientEvidence?, createdAt }] }`. Messages are oldest first.
+- `PATCH /ai/conversations/:id` with `{ title }` (1–120 characters) → `{ conversation }`.
+- `DELETE /ai/conversations/:id` → `204`. It also deletes the conversation's messages.
+
+Conversations are created by `POST /ai/ask` (Task 5.4).
+
 `POST /ai/ask`
 
 Example request:

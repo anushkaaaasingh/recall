@@ -15,6 +15,7 @@ import { ChunkModel } from "../modules/chunks/chunk.model";
 import { CorpusStatsModel } from "../modules/chunks/corpusStats";
 import { repairLiveFlags } from "../modules/chunks/liveFlags";
 import { CollectionModel } from "../modules/collections/collection.model";
+import { ConversationModel, MessageModel } from "../modules/conversations/conversation.model";
 import { DocumentModel } from "../modules/documents/document.model";
 
 async function main(): Promise<void> {
@@ -22,7 +23,15 @@ async function main(): Promise<void> {
   const logger = createLogger(env, undefined, "recall-db-indexes");
   await connectMongo(env.MONGODB_URI, logger);
   try {
-    for (const m of [User, Session, DocumentModel, CollectionModel, CorpusStatsModel]) {
+    for (const m of [
+      User,
+      Session,
+      DocumentModel,
+      CollectionModel,
+      CorpusStatsModel,
+      ConversationModel,
+      MessageModel,
+    ]) {
       await m.createIndexes();
       logger.info({ model: m.modelName }, "Indexes ready");
     }

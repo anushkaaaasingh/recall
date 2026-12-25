@@ -151,6 +151,17 @@ A collection is owned by one user. A document can belong to multiple collections
 
 ## 5. Conversation and Message
 
+> **Implemented in Task 5.1** (`apps/server/src/modules/conversations/conversation.model.ts`). It uses separate collections (D34), with these differences from the sketch below:
+>
+> - **Conversation:** adds `documentId?` (a conversation scoped to one document) and `messageCount`, kept in step on write so lists don't count per row.
+> - **Message:**
+>   - adds `insufficientEvidence?`;
+>   - adds `model?` and `usage { inputTokens, outputTokens }?`, for cost reporting and never returned by the API;
+>   - gives each citation an `index`, the `[n]` used in the answer text, and stores `excerpt` as a required snapshot.
+> - **Indexes:** `{ userId: 1, updatedAt: -1, _id: -1 }` and `{ userId: 1, documentId: 1, updatedAt: -1 }` on Conversation, and `{ userId: 1, conversationId: 1, createdAt: 1, _id: 1 }` on Message. The `_id` keys give stable order.
+> - **Limits:** at most 200 messages per conversation (`MESSAGES_PER_CONVERSATION_MAX`). The 200 cap is enforced when asking (Task 5.4).
+> - **Deleting:** removing a conversation deletes its messages first, then the conversation. Citations keep their snapshot when a document is deleted, and the passage link then reports it as unavailable (§8.5).
+
 A simple MVP can store messages as an embedded array, but unbounded arrays are not recommended. Prefer separate collections once conversation length is not tightly bounded.
 
 ```ts

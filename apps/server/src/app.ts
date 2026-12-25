@@ -10,6 +10,7 @@ import { originCheck } from "./middleware/originCheck";
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter, type AuthEnv } from "./modules/auth/auth.routes";
 import { collectionsRouter } from "./modules/collections/collection.routes";
+import { conversationsRouter } from "./modules/conversations/conversation.routes";
 import {
   documentsRouter,
   type DocumentsDeps,
@@ -66,6 +67,7 @@ export function createApp({
   api.use("/documents", documentsRouter(env, documents, redis));
   api.use("/collections", collectionsRouter());
   api.use("/search", searchRouter(search, redis));
+  api.use("/ai/conversations", conversationsRouter());
   app.use("/api", api);
 
   app.use(notFoundHandler);
