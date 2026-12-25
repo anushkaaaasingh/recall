@@ -21,7 +21,8 @@
     "smoke:chat": "pnpm --filter @recall/server smoke:chat",
     "calibrate:semantic": "pnpm --filter @recall/server calibrate:semantic",
     "eval:retrieval": "pnpm --filter @recall/server eval:retrieval",
-    "eval:answers": "pnpm --filter @recall/server eval:answers"
+    "eval:answers": "pnpm --filter @recall/server eval:answers",
+    "start:local": "pnpm --filter @recall/server start:local"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

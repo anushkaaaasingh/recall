@@ -415,3 +415,13 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Env guards.** Choosing `ollama` with a Claude or Voyage model name fails at startup with a hint.
 - **Evaluation:** local models count as free, so `pnpm eval:answers` runs without the cost question.
 - **Not run against a real Ollama here.** This environment can't download Ollama models; the adapters are tested against a fake Ollama server that follows the documented API.
+
+## 2026-12-25 — Task 6.5 (local): one-command start
+
+- **`pnpm start:local` replaces deployment** (D37 withdrawn). It's a TypeScript script run with tsx, with no new dependency:
+  1. Preflight: `.env`, Docker, and Ollama with the configured models, via Ollama's `/api/tags`. Each failure prints the exact fix.
+  2. `docker compose up -d mongodb redis`, then a wait until both are healthy. A port conflict gets a plain message.
+  3. `pnpm db:indexes`.
+  4. The API, worker and web app run in development mode, with labelled output. If one exits, the others stop, and Ctrl+C stops all three.
+- **Development servers, not production builds.** For one person on their own computer, the dev servers are simpler (no build step) and fast enough. The production build and start commands still work, but aren't part of the local path.
+- **Docker stays.** MongoDB Atlas Local is what provides vector search locally (D22). The S3 test container isn't started, because local disk storage is the default.
