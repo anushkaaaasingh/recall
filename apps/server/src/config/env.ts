@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_UPLOAD_MB } from "@recall/shared";
 import { z } from "zod";
+import { DEFAULT_OLLAMA_URL } from "../ai/ollama/client";
 import { validateChunkOptions } from "../ingestion/text/chunk";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -66,17 +67,21 @@ const baseEnvShape = {
   S3_SECRET_ACCESS_KEY: optionalString,
   S3_FORCE_PATH_STYLE: z.stringbool().default(false),
   // Embeddings (D16, D19). Both processes need them: the worker for chunks, the API for queries.
-  EMBEDDING_PROVIDER: z.enum(["voyage", "test"]).default("voyage"),
+  EMBEDDING_PROVIDER: z.enum(["voyage", "ollama", "test"]).default("voyage"),
   EMBEDDING_MODEL: z.string().trim().min(1).default("voyage-4-lite"),
   EMBEDDING_DIMENSIONS: z.coerce
     .number()
     .int()
-    .refine((n) => [256, 512, 1024, 2048].includes(n), "Must be 256, 512, 1024 or 2048.")
+    .refine((n) => [256, 512, 768, 1024, 2048].includes(n), "Must be 256, 512, 768, 1024 or 2048.")
     .default(1024),
   VOYAGE_API_KEY: optionalString,
   VOYAGE_BASE_URL: z
     .url({ protocol: /^https$/, error: "Must be an https URL." })
     .default("https://ai.mongodb.com/v1"),
+  // Free local models (decided 2026-12-25). Plain http is expected: Ollama runs on this computer.
+  OLLAMA_URL: z
+    .url({ protocol: /^https?$/, error: "Must be an http(s) URL." })
+    .default(DEFAULT_OLLAMA_URL),
 };
 
 type StorageEnv = {
@@ -89,9 +94,16 @@ type StorageEnv = {
 };
 
 function refineEmbeddings(
-  env: { NODE_ENV: string; EMBEDDING_PROVIDER: string },
+  env: { NODE_ENV: string; EMBEDDING_PROVIDER: string; EMBEDDING_MODEL: string },
   ctx: z.RefinementCtx,
 ): void {
+  if (env.EMBEDDING_PROVIDER === "ollama" && env.EMBEDDING_MODEL.startsWith("voyage-")) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["EMBEDDING_MODEL"],
+      message: "Set it to an Ollama embedding model, for example embeddinggemma.",
+    });
+  }
   if (env.NODE_ENV === "production" && env.EMBEDDING_PROVIDER === "test") {
     ctx.addIssue({
       code: "custom",
@@ -167,11 +179,16 @@ export const envSchema = z
     // D41: questions per user per 24 hours, on top of the per-minute limit.
     ASK_DAILY_LIMIT: z.coerce.number().int().min(1).max(10_000).default(100),
     // Grounded answers (D30–D32). API only: the worker never calls the chat model.
-    CHAT_PROVIDER: z.enum(["anthropic", "test"]).default("anthropic"),
+    CHAT_PROVIDER: z.enum(["anthropic", "ollama", "test"]).default("anthropic"),
     CHAT_MODEL: z.string().trim().min(1).default("claude-opus-5-6"),
     CHAT_EFFORT: z.enum(["low", "medium", "high"]).default("medium"),
     CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(8000),
-    CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(60000),
+    // Local models on a laptop can take minutes per answer, hence the higher ceiling.
+    CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(900000).default(60000),
+    // D32: passage tokens sent with each question. Lower it for local models on a processor.
+    CHAT_CONTEXT_TOKENS: z.coerce.number().int().min(1000).max(24000).default(6000),
+    // Ollama's context window for answers; its 4,096 default can't hold Recall's passages.
+    OLLAMA_NUM_CTX: z.coerce.number().int().min(4096).max(262144).default(16384),
     ANTHROPIC_API_KEY: optionalString,
     // D33: semantic hits below this score are dropped. Unset until calibrated on real embeddings.
     SEMANTIC_MIN_SCORE: optionalString
@@ -181,6 +198,13 @@ export const envSchema = z
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);
     refineEmbeddings(env, ctx);
+    if (env.CHAT_PROVIDER === "ollama" && env.CHAT_MODEL.startsWith("claude-")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHAT_MODEL"],
+        message: "Set it to an Ollama chat model, for example qwen3.5:9b.",
+      });
+    }
     if (env.NODE_ENV === "production" && env.CHAT_PROVIDER === "test") {
       ctx.addIssue({
         code: "custom",

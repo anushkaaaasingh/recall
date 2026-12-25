@@ -16,7 +16,13 @@ export const NO_EVIDENCE_ANSWER =
   "I couldn't find anything in your library about this, so I can't answer it from your sources. " +
   "Try different words, or add material on this topic first.";
 
-export type AnswerDeps = { chat: ChatProvider; semantic: SemanticSearch; logger: Logger };
+export type AnswerDeps = {
+  chat: ChatProvider;
+  semantic: SemanticSearch;
+  logger: Logger;
+  /** Passage tokens per question (CHAT_CONTEXT_TOKENS); smaller is faster on local models. */
+  contextTokens?: number | undefined;
+};
 
 export type AnsweredQuestion = {
   context: RetrievedContext;
@@ -39,7 +45,11 @@ export async function answerQuestion(
 ): Promise<AnsweredQuestion> {
   const context = await retrieveContext(
     userId,
-    { question: input.question, documentId: input.documentId },
+    {
+      question: input.question,
+      documentId: input.documentId,
+      ...(deps.contextTokens ? { budget: deps.contextTokens } : {}),
+    },
     { semantic: deps.semantic, logger: deps.logger },
   );
   // No evidence: say so without calling the model (D35).

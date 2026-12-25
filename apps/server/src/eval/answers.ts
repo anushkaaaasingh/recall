@@ -91,6 +91,9 @@ export function scoreCitations(
   };
 }
 
+/** Models that run on this computer cost nothing per call. */
+export const isLocal = (chat: ChatProvider) => chat.name === "ollama" || chat.name === "test";
+
 export type AnswerEvalDeps = AnswerDeps & { userId: Types.ObjectId };
 
 /**
@@ -109,7 +112,7 @@ export async function estimateAnswerCost(
   for (const q of queries) {
     const context = await retrieveContext(
       deps.userId,
-      { question: q.question },
+      { question: q.question, ...(deps.contextTokens ? { budget: deps.contextTokens } : {}) },
       { semantic: deps.semantic, logger: deps.logger },
     );
     if (context.sources.length === 0) continue;
@@ -155,7 +158,7 @@ export async function runAnswerEval(
         droppedCitations: answered.resolved.dropped,
         model: answered.result?.model ?? null,
         usage,
-        costUsd: answered.result ? costUsd(answered.result.model, usage) : 0,
+        costUsd: answered.result && !isLocal(chat) ? costUsd(answered.result.model, usage) : 0,
         ms: performance.now() - started,
       });
     } catch (err) {
@@ -172,8 +175,8 @@ export async function runAnswerEval(
         droppedCitations: 0,
         model: null,
         usage: { inputTokens: 0, outputTokens: 0 },
-        // A failed call may still be billed; the provider doesn't report usage for it.
-        costUsd: null,
+        // A failed paid call may still be billed; the provider doesn't report usage for it.
+        costUsd: isLocal(chat) ? 0 : null,
         ms: performance.now() - started,
       });
     }
