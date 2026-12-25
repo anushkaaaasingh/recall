@@ -1,4 +1,6 @@
 import type { Logger } from "pino";
+import { DEFAULT_OLLAMA_URL } from "../ollama/client";
+import { OllamaEmbeddingProvider } from "../ollama/embeddings";
 import { TestEmbeddingProvider } from "./testProvider";
 import { EmbeddingError, type EmbeddingProvider } from "./types";
 import { VoyageEmbeddingProvider } from "./voyage";
@@ -13,11 +15,12 @@ export {
 export { batchTexts, parseRetryAfter, VoyageEmbeddingProvider } from "./voyage";
 
 export interface EmbeddingEnv {
-  EMBEDDING_PROVIDER: "voyage" | "test";
+  EMBEDDING_PROVIDER: "voyage" | "ollama" | "test";
   EMBEDDING_MODEL: string;
   EMBEDDING_DIMENSIONS: number;
   VOYAGE_API_KEY?: string | undefined;
   VOYAGE_BASE_URL: string;
+  OLLAMA_URL?: string;
 }
 
 /**
@@ -43,6 +46,13 @@ export function createEmbeddingProvider(
   logger?: Pick<Logger, "warn">,
 ): EmbeddingProvider {
   if (env.EMBEDDING_PROVIDER === "test") return new TestEmbeddingProvider(env.EMBEDDING_DIMENSIONS);
+  if (env.EMBEDDING_PROVIDER === "ollama") {
+    return new OllamaEmbeddingProvider({
+      baseUrl: env.OLLAMA_URL ?? DEFAULT_OLLAMA_URL,
+      model: env.EMBEDDING_MODEL,
+      dimensions: env.EMBEDDING_DIMENSIONS,
+    });
+  }
   if (!env.VOYAGE_API_KEY) {
     logger?.warn("VOYAGE_API_KEY is not set: items will fail with EMBEDDINGS_NOT_CONFIGURED");
     return new UnconfiguredEmbeddingProvider(env.EMBEDDING_MODEL, env.EMBEDDING_DIMENSIONS);

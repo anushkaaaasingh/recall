@@ -3,7 +3,7 @@
  * inside adapters; the rest of the app only sees this interface.
  */
 export interface EmbeddingProvider {
-  /** "voyage" or "test". Stored with chunks for traceability. */
+  /** "voyage", "ollama" or "test". Stored with chunks for traceability. */
   readonly name: string;
   /** Model id, stored on every chunk so vectors from different models are never mixed. */
   readonly model: string;
@@ -30,6 +30,11 @@ export const EMBEDDING_ERRORS = {
   EMBEDDING_UNAVAILABLE: {
     retryable: true,
     message: "The embedding service is busy or unavailable. Try again later.",
+  },
+  EMBEDDING_MODEL_MISSING: {
+    retryable: false,
+    message:
+      "The embedding model isn't installed on this computer. Run `ollama pull` for it, then retry.",
   },
   EMBEDDING_BAD_RESPONSE: {
     retryable: false,
