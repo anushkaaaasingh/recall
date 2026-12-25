@@ -11,6 +11,8 @@ export const ERROR_CODES = [
   "RATE_LIMITED",
   // A dependency the request needs is down or not set up (for example semantic search, D27).
   "SERVICE_UNAVAILABLE",
+  // The answer model declined the question (Task 5.4). Rephrasing can help; retrying as-is won't.
+  "ANSWER_REFUSED",
   "INTERNAL_ERROR",
 ] as const;
 
