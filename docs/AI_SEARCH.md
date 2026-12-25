@@ -132,6 +132,14 @@ Document time and space complexity for BM25, RRF, and top-K selection. Do not cl
 
 ## 9. RAG prompt and citation contract
 
+> **Implemented in Task 5.3:**
+>
+> - **Prompt:** `apps/server/src/ai/prompt.ts`. The system prompt is fixed text covering every rule below, so it can be reviewed and cached.
+> - **Sources:** they go in the last user turn as `<source id="S1" title="…" pages="3-4">…</source>` elements inside `<sources>`. Their text and titles are escaped, so a passage can't close or forge an element.
+> - **History:** the last 6 turns go before the question, and are never citable.
+> - **Context:** retrieval (`ai/context.ts`) is the same hybrid search as `/search`: top 8, at most 3 per document, live chunks of the user's own library, optionally one document. It keeps whole passages in rank order within about 6,000 estimated tokens (4 characters per token), labelled S1..Sn.
+> - **Minimum score (D33):** `SEMANTIC_MIN_SCORE` drops meaning-search hits below a score. It's unset until calibrated.
+
 The model receives:
 
 - A system instruction to answer only from supplied evidence.

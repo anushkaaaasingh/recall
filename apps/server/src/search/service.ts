@@ -58,8 +58,20 @@ interface Ranked {
 export async function runSearch(
   userId: Types.ObjectId,
   input: SearchInput,
-  { semantic, logger, now = () => performance.now() }: SearchDeps,
+  deps: SearchDeps,
 ): Promise<SearchResponse> {
+  return (await runSearchWithText(userId, input, deps)).response;
+}
+
+/**
+ * The same search, plus the full text of each result's chunk for server-side callers (the ask
+ * flow builds its context from it). The text never goes into the HTTP search response.
+ */
+export async function runSearchWithText(
+  userId: Types.ObjectId,
+  input: SearchInput,
+  { semantic, logger, now = () => performance.now() }: SearchDeps,
+): Promise<{ response: SearchResponse; texts: Map<string, string> }> {
   const started = now();
   const timingsMs: SearchResponse["meta"]["timingsMs"] = { total: 0 };
   const degraded: SearchResponse["meta"]["degraded"] = [];
@@ -129,7 +141,7 @@ export async function runSearch(
     }));
   }
 
-  const results = await hydrate(userId, input.query, ranked, input.topK);
+  const { results, texts } = await hydrate(userId, input.query, ranked, input.topK);
   timingsMs.total = round(now() - started);
   logger.info(
     // Never the query text: it's the user's private content.
@@ -146,14 +158,17 @@ export async function runSearch(
     "Search completed",
   );
   return {
-    results,
-    meta: {
-      mode: input.mode,
-      degraded,
-      ...(degradedReason ? { degradedReason } : {}),
-      candidatesCapped,
-      timingsMs,
+    response: {
+      results,
+      meta: {
+        mode: input.mode,
+        degraded,
+        ...(degradedReason ? { degradedReason } : {}),
+        candidatesCapped,
+        timingsMs,
+      },
     },
+    texts,
   };
 }
 
@@ -185,8 +200,9 @@ async function hydrate(
   query: string,
   ranked: Ranked[],
   topK: number,
-): Promise<SearchResult[]> {
-  if (ranked.length === 0) return [];
+): Promise<{ results: SearchResult[]; texts: Map<string, string> }> {
+  const texts = new Map<string, string>();
+  if (ranked.length === 0) return { results: [], texts };
   const chunkIds = ranked.map((r) => new Types.ObjectId(r.chunkId));
   const chunks = await ChunkModel.find({ _id: trusted({ $in: chunkIds }), userId, live: true })
     .select("documentId chunkIndex text pageStart pageEnd")
@@ -206,10 +222,11 @@ async function hydrate(
   );
   const kept = capPerDocument(available, (r) => r.documentId, { limit: topK });
   const terms = queryTerms(query);
-  return kept.map((r) => {
+  const results = kept.map((r) => {
     const chunk = chunkById.get(r.chunkId);
     const doc = documentById.get(r.documentId);
     if (!chunk || !doc) throw new Error("unreachable: filtered above");
+    texts.set(r.chunkId, chunk.text);
     return {
       chunkId: r.chunkId,
       documentId: r.documentId,
@@ -224,6 +241,7 @@ async function hydrate(
       ranks: r.ranks,
     };
   });
+  return { results, texts };
 }
 
 const round = (ms: number) => Math.round(ms * 10) / 10;

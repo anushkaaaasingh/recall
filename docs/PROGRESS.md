@@ -28,6 +28,68 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 5.3: retrieval and prompt
+
+**Goal:** build the context for one question from the user's library, and the grounded-answer prompt (AI_SEARCH §9, D32, D33).
+
+**Done:**
+
+- **New `apps/server/src/ai/context.ts`:**
+  - `retrieveContext` runs hybrid search (top 8), optionally scoped to one document;
+  - `fitToBudget` keeps whole passages in rank order within about 6,000 tokens;
+  - passages are labelled S1..Sn with title, type, pages and full text;
+  - it reports when meaning search couldn't run.
+- **New `apps/server/src/ai/prompt.ts`:**
+  - a fixed `SYSTEM_PROMPT`;
+  - `formatSources`, which escapes text and attributes;
+  - `buildChatInput`, which adds the last 6 turns, alternating and starting with the user, then the sources, the citable ids and the question.
+- **Search changes:**
+  - `search/service.ts` gains `runSearchWithText`, and `runSearch` is unchanged for `/search`;
+  - `search/keyword.ts` and `search/semantic.ts` gain a server-only `documentId` filter;
+  - `createSemanticSearch` gains `minScore` (D33).
+- **Wiring and config:** `config/env.ts` and `api.ts` add `SEMANTIC_MIN_SCORE` (0–1, unset by default). `.env.example` is updated.
+- **Test chat provider:** now reads `<source id>` elements.
+
+**Tests:** 12 new, plus new assertions in existing tests.
+
+- `test/ai/context.test.ts` (11) covers:
+  - budget order, edges and the estimate;
+  - S1..Sn labels, titles and full text;
+  - another user's passages excluded;
+  - document scope;
+  - no sources when nothing matches;
+  - fusion with meaning-search hits;
+  - another user's hits from a faulty retriever dropped;
+  - every §9 rule present in the prompt;
+  - escaping that stops a passage forging `<source id="S9">`;
+  - turn shape and history trimming.
+- `test/semantic-search.test.ts` (+1 on Atlas Local): the minimum score; and the `documentId` filter, added to the existing filter test.
+- `test/env.test.ts`: `SEMANTIC_MIN_SCORE` parsing and bounds.
+
+**Changed files:**
+
+- `apps/server/src/ai/{context.ts, prompt.ts}` (new), `apps/server/src/ai/chat/testProvider.ts`
+- `apps/server/src/search/{service,keyword,semantic}.ts`
+- `apps/server/src/{config/env.ts, api.ts}`
+- tests: `apps/server/test/ai/{context.test.ts (new), chat.test.ts}`, `apps/server/test/{semantic-search,env}.test.ts`
+- config: `.env.example`
+- docs: `AI_SEARCH`, `DECISIONS`, `PHASE5_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean, 0 problems, Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 648 passed: shared 66, web 81, server 501
+```
+
+**Known issues:**
+
+- **`SEMANTIC_MIN_SCORE` isn't calibrated.** It needs real Voyage embeddings; the calibration script ships with Task 5.6.
+
+**Next exact task:**
+
+- **Task 5.4:** `POST /ai/ask`. That covers validation, ownership, the rate limit, retrieval, skipping the model when there's no evidence, the provider call, citation validation and saving, plus the prompt-injection test.
+
 ### 2026-12-25 — Task 5.2: chat provider
 
 **Goal:** a provider-agnostic `ChatProvider`, with a Claude adapter that returns structured, schema-checked answers, a deterministic test provider, and validated env vars.

@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     embeddings: createEmbeddingProvider(env, logger),
     cache: new QueryVectorCache(),
     connection: mongoose.connection,
+    minScore: env.SEMANTIC_MIN_SCORE,
   });
   const redis = createRedis(env.REDIS_URL, logger, "recall-api");
   const ingestionQueue = createIngestionQueue(redis);
