@@ -28,6 +28,66 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 5.4: ask endpoint
+
+**Goal:** `POST /ai/ask`, answering from the user's own library with server-validated citations (PHASE5_PLAN flow, D31, D35, D36).
+
+**Done:**
+
+- **New `apps/server/src/modules/conversations/ask.routes.ts`:**
+  - auth, then a rate limit of 20 per user per minute;
+  - ownership of the conversation and the item (404 otherwise);
+  - a 200-message cap, reserved atomically;
+  - retrieval through `retrieveContext`, with the last 6 turns as history;
+  - no model call when there's no evidence;
+  - provider errors mapped to safe messages, with nothing saved;
+  - the conversation and both messages saved after a successful answer, with model and usage;
+  - logs carry counts and timings only.
+- **New `apps/server/src/ai/citations.ts`:** `resolveCitations` keeps only supplied ids, renumbers them `[n]` by first use, strips unknown markers and builds excerpts.
+- **Wiring:** `app.ts` gains a `chat` dependency and mounts `/api/ai/ask`. `api.ts` creates the chat provider and initialises the conversation indexes.
+- **Shared:** `askRequestSchema`, `askResponseSchema` and the `ANSWER_REFUSED` error code.
+
+**Tests:**
+
+- `test/ask-api.test.ts` (12) covers:
+  - auth and validation;
+  - a new conversation with saved messages, and no ids or emails sent to the model;
+  - a follow-up with history;
+  - one-item scope;
+  - no-evidence without calling the model;
+  - invented ids dropped;
+  - no valid citation marked insufficient;
+  - three provider errors mapped, with nothing saved;
+  - isolation;
+  - the message cap;
+  - the prompt-injection passage;
+  - the rate limit.
+- `test/ai/citations.test.ts` (5).
+- Shared: `askRequestSchema` (1).
+
+**Changed files:**
+
+- server: `apps/server/src/{ai/citations.ts, modules/conversations/ask.routes.ts}` (new), `apps/server/src/{app.ts, api.ts}`, `apps/server/test/helpers/app.ts`
+- tests: `apps/server/test/{ask-api.test.ts, ai/citations.test.ts}` (new)
+- shared: `packages/shared/src/{errors.ts, schemas/conversations.ts, schemas/conversations.test.ts}`
+- docs: `API_SPEC`, `DECISIONS`, `PHASE5_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 666 passed: shared 67, web 81, server 518
+```
+
+**Known issues:**
+
+- **Not tested with real Claude.** Answers were tested with the test and scripted providers. A real call is checked by `pnpm smoke:chat` in Task 5.6 on your machine.
+- **Failed questions aren't kept.** When the answer service is down, the question isn't saved (see DECISIONS).
+
+**Next exact task:**
+
+- **Task 5.5:** the Ask UI. That covers the conversation list, the ask box with whole-library or one-item scope, answers with clickable `[n]` citations that open the passage, a distinct insufficient-evidence state, error states and the mobile layout.
+
 ### 2026-12-25 — Task 5.3: retrieval and prompt
 
 **Goal:** build the context for one question from the user's library, and the grounded-answer prompt (AI_SEARCH §9, D32, D33).

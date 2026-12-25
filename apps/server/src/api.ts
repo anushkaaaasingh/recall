@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { EnvValidationError, loadEnv } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoReady } from "./db/mongo";
 import mongoose from "mongoose";
+import { createChatProvider } from "./ai/chat";
 import { createEmbeddingProvider } from "./ai/embeddings";
 import { createLogger } from "./lib/logger";
 import { QueryVectorCache } from "./search/queryCache";
@@ -13,6 +14,7 @@ import { createStorageCleanupEnqueuer, createStorageCleanupQueue } from "./queue
 import { createStorage } from "./storage";
 import { Session } from "./modules/auth/session.model";
 import { CollectionModel } from "./modules/collections/collection.model";
+import { ConversationModel, MessageModel } from "./modules/conversations/conversation.model";
 import { DocumentModel } from "./modules/documents/document.model";
 import { User } from "./modules/auth/user.model";
 
@@ -26,7 +28,14 @@ async function main(): Promise<void> {
   // Unique and TTL indexes enforce correctness (duplicate emails and URLs, collection
   // names, session expiry),
   // so wait for them before accepting traffic.
-  await Promise.all([User.init(), Session.init(), DocumentModel.init(), CollectionModel.init()]);
+  await Promise.all([
+    User.init(),
+    Session.init(),
+    DocumentModel.init(),
+    CollectionModel.init(),
+    ConversationModel.init(),
+    MessageModel.init(),
+  ]);
   // A missing embedding key doesn't stop the API: keyword search still works, and semantic
   // search reports that it isn't set up (D27).
   const semantic = createSemanticSearch({
@@ -49,6 +58,8 @@ async function main(): Promise<void> {
       enqueueStorageCleanup: createStorageCleanupEnqueuer(cleanupQueue),
     },
     search: { semantic },
+    // Without ANTHROPIC_API_KEY the API still starts; questions get CHAT_NOT_CONFIGURED (503).
+    chat: createChatProvider(env, logger),
     checkReadiness: async () => {
       const [mongoReady, redisReady] = await Promise.all([isMongoReady(), isRedisReady(redis)]);
       return mongoReady && redisReady;

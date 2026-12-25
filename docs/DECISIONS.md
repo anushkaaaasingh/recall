@@ -336,3 +336,13 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Token estimate:** 4 characters per token. It only sizes the budget, and the provider reports real usage. The first passage is always kept, because chunks are at most 2,400 characters.
 - **Passages are wrapped as XML-like elements with their text escaped,** not as plain text with separators. That way a saved page can't close its own element or forge `<source id="S9">`. The system prompt says source text is material, not instructions.
 - **The test chat provider** now cites the `<source id>` elements it receives, so API tests in Task 5.4 exercise the real context format.
+
+## 2026-12-25 — Task 5.4 ask endpoint
+
+- **Nothing is saved until the answer is ready.** The plan's flow saved the question first. If the model call failed, that left an unanswered question behind, and a retry duplicated it. The conversation and both messages are now written only after a successful answer (or the no-evidence reply). The cost is that a question isn't kept when the answer service is down.
+- **Response shape:** `{ conversation, question, answer }` instead of the flat fields in the original API_SPEC example. The UI gets the saved messages and the updated conversation in one response.
+- **Markers:** the model writes `[S2]`, and the server rewrites it to `[n]`, numbered by first use, matching `citations[].index`. Unknown ids are removed from the text, and the `[S1, S3]` form is handled too. Ids listed but never marked are still cited, after the marked ones.
+- **An answer with no valid citations counts as insufficient evidence,** even if the model said otherwise. A grounded answer must point at something.
+- **Cap check is atomic:** two message slots are reserved with a conditional update, so concurrent questions can't pass 200 messages.
+- **Scope:** a conversation stays scoped to an item while every question is about that item. Asking a follow-up about something else clears it.
+- **New error code `ANSWER_REFUSED` (422)** for model refusals, because rephrasing can help where a 5xx would suggest retrying. Other provider failures use `SERVICE_UNAVAILABLE` with `details.reason`.

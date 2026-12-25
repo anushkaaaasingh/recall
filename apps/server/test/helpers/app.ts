@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import mongoose from "mongoose";
 import { pino } from "pino";
+import { TestChatProvider } from "../../src/ai/chat";
 import { TestEmbeddingProvider } from "../../src/ai/embeddings";
 import { createApp, type AppDeps } from "../../src/app";
 import { QueryVectorCache } from "../../src/search/queryCache";
@@ -52,5 +53,6 @@ export function buildTestApp(overrides: Overrides = {}) {
         connection: mongoose.connection,
       }),
     },
+    chat: overrides.chat ?? new TestChatProvider(),
   });
 }

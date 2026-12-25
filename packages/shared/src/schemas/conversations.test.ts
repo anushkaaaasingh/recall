@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  askRequestSchema,
   listConversationsQuerySchema,
   titleFromQuestion,
   updateConversationSchema,
@@ -30,5 +31,23 @@ describe("conversation schemas", () => {
     expect(updateConversationSchema.parse({ title: " Hi " })).toEqual({ title: "Hi" });
     expect(updateConversationSchema.safeParse({ title: "" }).success).toBe(false);
     expect(updateConversationSchema.safeParse({ title: "Hi", extra: 1 }).success).toBe(false);
+  });
+});
+
+describe("askRequestSchema", () => {
+  it("trims the question, lower-cases ids and rejects unknown fields", () => {
+    const id = "ABCDEF0123456789ABCDEF01";
+    expect(askRequestSchema.parse({ question: "  Why?  ", documentId: id })).toEqual({
+      question: "Why?",
+      documentId: id.toLowerCase(),
+    });
+    for (const bad of [
+      { question: "" },
+      { question: "x".repeat(2001) },
+      { question: "ok", conversationId: "123" },
+      { question: "ok", userId: id },
+    ]) {
+      expect(askRequestSchema.safeParse(bad).success).toBe(false);
+    }
   });
 });
