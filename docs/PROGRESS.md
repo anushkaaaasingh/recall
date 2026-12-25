@@ -28,6 +28,78 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 5.5: Ask UI
+
+**Goal:** the Ask screen (PHASE5_PLAN Task 5.5).
+
+**Done:**
+
+- **New `apps/web/src/features/ask/`:**
+  - `askApi.ts`: conversation list and detail queries, plus ask, rename and delete mutations. Ask is never retried automatically, and a success appends the turn to the cached conversation.
+  - `AnswerText.tsx`: `[n]` markers become accessible links to the cited passage.
+  - `AskPage.tsx`:
+    - conversation list;
+    - new conversation, with whole-library or one-item scope;
+    - thread with a distinct "Not enough evidence in your library" state and a Sources list with excerpts;
+    - pending state;
+    - errors that keep the question, with Try again where it can help;
+    - inline rename and delete with a confirmation.
+- **Routes and nav:** `/ask` and `/ask/:id` added, plus an "Ask" nav link. The header now wraps on narrow screens.
+- **Item page:** an "Ask a question about this item" link for Ready items, and "← Back to conversation" when opened from a citation.
+
+**Tests:** `ask.test.tsx` (9) covers:
+
+- the empty state;
+- asking with the pending state and navigation;
+- citation links, with unknown markers kept as text;
+- one-item scope, failure keeping the question, Try again and clearing the scope;
+- no retry when the service isn't set up;
+- the no-evidence state;
+- a follow-up;
+- rename and delete with focus on Cancel;
+- a missing conversation;
+- the item page links.
+
+**Browser run** (Playwright against the real API and worker, test chat provider, Atlas Local): 18 of 18 checks passed. They cover:
+
+- the empty list;
+- an answer with citation links and no raw `[S1]` markers;
+- the sidebar;
+- a follow-up;
+- citation to passage and back;
+- no evidence with an empty library;
+- a scoped answer citing only that item;
+- rename and delete;
+- another user getting "not found" and finding none of the first user's passages;
+- mobile with no overflow.
+
+The first run found the header overflowing at 390 px once "Ask" was added. That's fixed and re-run. The API log held no question text.
+
+Screenshots: `23-ask-empty.png`, `24-ask-answer.png`, `25-ask-no-evidence.png`, `26-ask-mobile.png`.
+
+**Changed files:**
+
+- `apps/web/src/features/ask/{askApi.ts, AnswerText.tsx, AskPage.tsx, ask.test.tsx}` (new)
+- `apps/web/src/app/{routes.tsx, AppShell.tsx}`
+- `apps/web/src/features/library/DocumentPage.tsx`
+- docs: `DECISIONS`, `PHASE5_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm --filter @recall/web build   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 675 passed: shared 67, web 90, server 518
+```
+
+**Known issues:**
+
+- **Unrelated questions still reach the model.** Until `SEMANTIC_MIN_SCORE` is calibrated, any non-empty library returns its nearest passages, so the model is still called (see DECISIONS).
+- **Only 50 conversations in the list.** The list shows the 50 most recent, with no paging yet.
+
+**Next exact task:**
+
+- **Task 5.6:** Week 5 verification. That covers the `pnpm smoke:chat` script for a real Claude call, a `SEMANTIC_MIN_SCORE` calibration script with real Voyage embeddings, an end-to-end check, and the Week 6 plan.
+
 ### 2026-12-25 — Task 5.4: ask endpoint
 
 **Goal:** `POST /ai/ask`, answering from the user's own library with server-validated citations (PHASE5_PLAN flow, D31, D35, D36).
