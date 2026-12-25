@@ -7,7 +7,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - **Current phase:** Complete. The six-week MVP is finished and declared done by the owner on 2026-12-25. It runs locally at zero cost.
 - **Last updated:** 2026-12-25
 - **Local run status:** 722 tests pass, and `pnpm start:local` was verified here with the test providers. On the owner's MacBook Air (16 GB), `pnpm smoke:chat` passed with gemma4:e4b on 2026-12-25 (cited answer in 14.8 s; off-topic question marked insufficient in 3.6 s). `eval:retrieval` and `eval:answers` with local models are still to run.
-- **Deployment status:** Not planned: local only, at zero cost (decided 2026-12-25)
+- **Deployment status:** The app is local only, at zero cost (decided 2026-12-25). A product website in `site/` is set up for GitHub Pages; it goes live once its PR is merged and Pages is switched on.
 
 ## Completed
 
@@ -27,6 +27,15 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [x] Tests (722) and local one-command start; hosting dropped by decision
 
 ## Session log
+
+### 2026-12-25 — Product website
+
+- **Owner's decision:** a public product website, with the app staying local.
+- **Added:** `site/` (landing page, screenshots, self-hosted font, Copy buttons) and `.github/workflows/site.yml`, which publishes it to GitHub Pages.
+- **Changed:** `eslint.config.js` (browser globals for `site/`), `README.md`, `docs/DECISIONS.md`.
+- **Checks:** `pnpm format:check` and `pnpm lint` pass. In Chromium at 1280, 768, 390 and 320 px: no sideways scroll, no failed requests, section links resolve and Copy puts the right commands on the clipboard. The app's code didn't change, so its tests were left to CI.
+- **Not checked:** the setup steps on a clean computer, and the published site.
+- **Next exact task:** merge, set Settings > Pages > Source to GitHub Actions, run the Website workflow, and open the live page. Then add an Ask screenshot taken with the real local model.
 
 ### 2026-12-25 — Open the original PDF
 
