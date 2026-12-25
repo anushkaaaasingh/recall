@@ -35,6 +35,13 @@ function BackLink() {
       </Link>
     );
   }
+  if (typeof backTo === "string" && /^\/ask\/[a-f0-9]{24}$/i.test(backTo)) {
+    return (
+      <Link to={backTo} className={linkClass}>
+        ← Back to conversation
+      </Link>
+    );
+  }
   return (
     <Link to="/library" className={linkClass}>
       ← Back to library
@@ -123,6 +130,14 @@ function DocumentView({ doc }: { doc: DocumentDetail }) {
           {indexed ? <p className="text-sm text-ink-muted">Indexed: {indexed}</p> : null}
         </div>
         {canRetryProcessing(doc) ? <RetryProcessing id={doc.id} title={doc.title} /> : null}
+        {doc.status === "ready" ? (
+          <Link
+            to={`/ask?documentId=${doc.id}`}
+            className={`${linkClass} inline-flex min-h-11 items-center`}
+          >
+            Ask a question about this item
+          </Link>
+        ) : null}
       </div>
       {isInProgress(doc) ? <InfoNote>{PROCESSING_NOTICE}</InfoNote> : null}
       {chunkId ? <MatchedPassage documentId={doc.id} chunkId={chunkId} /> : null}
