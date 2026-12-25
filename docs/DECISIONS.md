@@ -425,3 +425,11 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
   4. The API, worker and web app run in development mode, with labelled output. If one exits, the others stop, and Ctrl+C stops all three.
 - **Development servers, not production builds.** For one person on their own computer, the dev servers are simpler (no build step) and fast enough. The production build and start commands still work, but aren't part of the local path.
 - **Docker stays.** MongoDB Atlas Local is what provides vector search locally (D22). The S3 test container isn't started, because local disk storage is the default.
+
+## 2026-12-25 — Product website
+
+- **A public page, not a hosted app.** The owner chose "Product website, app stays local". Visitors read about Recall and install it themselves. The app stays local and zero cost.
+- **GitHub Pages.** The repository is public, so Pages is free and needs no new account. The page is served from `/recall/`, so every link in it is relative.
+- **Plain HTML and CSS in `site/`, outside the pnpm workspace.** One page doesn't need React or a build step. It has one small script, for the Copy buttons, and makes no third-party requests: the font (Schibsted Grotesk, SIL OFL) is self-hosted.
+- **Visual direction.** Blue, ink and highlighter yellow come from the app's own tokens. JellyKit is the owner's style reference; its live design hasn't been viewed yet.
+- **Honest content.** Screenshots are of the real app, in keyword mode, with the MDN evaluation articles. There's no Ask screenshot because this environment can't run the local answer model and the test provider's text isn't a real answer. The page says that search by meaning and answer quality are unmeasured.
