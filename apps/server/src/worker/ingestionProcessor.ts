@@ -46,7 +46,7 @@ export interface IngestionProcessorDeps {
   embeddings: EmbeddingProvider;
   chunkOptions?: ChunkOptions;
   limits?: ExtractionLimits;
-  /** Tests only: lets URL tests use a local server. */
+  /** Tests and the evaluation only: lets URL fetches reach a local server. */
   fetchOptions?: Partial<FetchOptions>;
 }
 

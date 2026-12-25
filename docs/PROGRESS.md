@@ -23,10 +23,54 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] BM25
 - [ ] RRF hybrid search
 - [ ] RAG assistant and citations
-- [ ] Evaluation
+- [ ] Evaluation (retrieval harness done in Task 6.2; answer evaluation next)
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 6.2: retrieval evaluation
+
+**Goal:** `pnpm eval:retrieval`, which measures search quality on the evaluation set (PHASE6_PLAN Task 6.2).
+
+**Done:**
+
+- **`apps/server/src/eval/metrics.ts`:** Recall@k, reciprocal rank, NDCG@k with binary gains, mean and nearest-rank percentile.
+- **`apps/server/src/eval/retrieval.ts`:** indexes the corpus for a throwaway user through the real worker pipeline (PDFs through storage, web pages from a local server through the SSRF-checked fetcher), runs the 40 questions in all three modes with `runSearch`, and reports the metrics, Doc hit@10, latency, per-question ranks and (with a real embedding model) a suggested `SEMANTIC_MIN_SCORE`.
+- **`apps/server/src/scripts/evalRetrieval.ts`** and the `eval:retrieval` scripts. It requires `EVAL_MONGODB_URI`, refuses to reuse `MONGODB_URI`, creates the vector index, waits for it to see every chunk and writes JSON to `eval/results/` (git-ignored).
+- **Docs:** `eval/README.md`, `docs/AI_SEARCH.md` §10 (as implemented), PHASE6_PLAN result, DECISIONS, `.env.example`.
+
+**First measurement** (Atlas Local, test embeddings, 32 answerable questions, top 10): keyword Recall@5 0.750, Recall@10 0.781, MRR 0.572, NDCG@10 0.622, Doc hit@10 1.000, server p50 23.5 ms and p95 29.4 ms. The semantic and hybrid rows used test embeddings and don't measure real meaning search. All 7 keyword misses found the right document but ranked another passage of it first.
+
+**Tests:**
+
+- `test/eval-metrics.test.ts` (6): perfect, empty, hand-worked partial ranking, a label counted once across chunks, no labels refused, percentiles.
+- `test/eval-retrieval.test.ts` (2): the whole corpus indexed through the pipeline, keyword metrics in range, semantic reported unavailable (never faked) on mongodb-memory-server with hybrid falling back for all 40, another user's data untouched, and a second run replacing rather than adding.
+
+**Changed files:**
+
+- `apps/server/src/eval/metrics.ts`, `apps/server/src/eval/retrieval.ts`, `apps/server/src/scripts/evalRetrieval.ts` (new)
+- `apps/server/test/eval-metrics.test.ts`, `apps/server/test/eval-retrieval.test.ts` (new)
+- `apps/server/src/worker/ingestionProcessor.ts` (comment only)
+- `package.json`, `apps/server/package.json`, `.gitignore`, `.env.example`, `eval/README.md`
+- docs: `AI_SEARCH`, `PHASE6_PLAN`, `DECISIONS`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 694 passed: shared 67, web 90, server 537
+pnpm build   # server and web built
+EVAL_MONGODB_URI=mongodb://127.0.0.1:27017/recall_eval?directConnection=true pnpm eval:retrieval   # 3 runs, identical metrics
+```
+
+**Known issues:**
+
+- **No real meaning-search numbers yet.** This environment has no Voyage key. Run `pnpm eval:retrieval` with your key for the real semantic and hybrid rows and a calibrated `SEMANTIC_MIN_SCORE`.
+- **Rough numbers.** With 32 answerable questions, one question moves Recall by about 0.03.
+
+**Next exact task:**
+
+- **Task 6.3:** `pnpm eval:answers`. It runs every question through the ask logic, scores citation precision and recall and the insufficient-evidence rate, and reports real token usage and cost. It shows the estimated cost and asks before calling the model (D39), and has a dry run with the test chat provider.
 
 ### 2026-12-25 — Task 6.1: evaluation set
 

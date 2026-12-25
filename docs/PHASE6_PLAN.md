@@ -53,3 +53,17 @@ Measure how well Recall actually retrieves and answers, fix what the measurement
 - **Model behaviour.** Real-model quality is measured for the first time in 6.3. If the numbers are poor, 6.4 is spent on prompt and retrieval fixes rather than polish.
 
 Sources: [Render pricing](https://render.com/pricing), [Atlas Free cluster limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/), [Atlas Vector Search limits](https://www.mongodb.com/docs/vector-search/deployment/compatibility-limitations/), [Upstash Redis pricing](https://upstash.com/pricing/redis), [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+
+## Task 6.2 result (2026-12-25)
+
+Measured here on Atlas Local with **test embeddings**, top 10, 32 answerable questions. Only the keyword row measures something real; the semantic and hybrid rows use hashed words, not a model, and are shown only to prove the harness runs.
+
+| Mode                       | Recall@5 | Recall@10 | MRR   | NDCG@10 | Doc hit@10 | Server p50 | Server p95 |
+| -------------------------- | -------- | --------- | ----- | ------- | ---------- | ---------- | ---------- |
+| keyword                    | 0.750    | 0.781     | 0.572 | 0.622   | 1.000      | 23.5 ms    | 29.4 ms    |
+| semantic (test embeddings) | 0.688    | 0.734     | 0.443 | 0.512   | 0.875      | 9.4 ms     | 11.0 ms    |
+| hybrid (test embeddings)   | 0.734    | 0.797     | 0.654 | 0.681   | 1.000      | 26.3 ms    | 31.9 ms    |
+
+- **Keyword misses (7):** q01, q02, q03, q05, q07, q08, q10. In each one the right document was in the top 10, but a different passage of it ranked above the labelled one. Most are paraphrased questions that share few words with the answer ("checked with the server before it is reused" against "no-cache … force validation").
+- **For Task 6.4:** these point at semantic search with real embeddings (run `pnpm eval:retrieval` with Voyage), and possibly at chunk size. The run with your Voyage key gives the real semantic and hybrid rows and a calibrated `SEMANTIC_MIN_SCORE`.
+- Latency varies by a few ms between runs; the metrics were identical across three runs.

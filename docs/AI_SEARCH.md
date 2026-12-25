@@ -188,6 +188,15 @@ Metrics:
 
 Report dataset size, test conditions, and actual measured results. Never invent or imply benchmark results before running the evaluation.
 
+**As implemented (Task 6.2):** the set has 40 questions (32 answerable, 8 not), smaller than the 50–100 above; see `eval/README.md`. `pnpm eval:retrieval` indexes the corpus through the real worker pipeline for a throwaway user and runs every question in all three modes through the same `runSearch` the API uses, with top 10.
+
+- **Relevance:** binary, per label. A label is found at the first rank where any chunk containing its anchor appears, and counts once.
+- **Recall@k:** labels found in the top k divided by labels. **MRR:** 1 / rank of the first found label, 0 if none in the top 10. **NDCG@10:** binary gains, 1 / log2(rank + 1), divided by the ideal DCG over min(labels, 10). Means are over the 32 answerable questions.
+- **Doc hit@10:** questions with any passage of a labelled document in the top 10. A gap between it and Recall@10 means the right document was found but a different passage of it ranked higher.
+- **Latency:** p50 and p95 of the server-side `timingsMs.total` (and wall time in the JSON), nearest-rank.
+- **Calibration:** the top semantic score of each answerable question whose labelled passage ranked first, against the top score of each unanswerable question, gives a suggested `SEMANTIC_MIN_SCORE`. It isn't computed with the test embedding provider.
+- **Not measured yet:** ingestion throughput and failure rate; citation correctness comes with `pnpm eval:answers` (Task 6.3).
+
 ## 11. Cost and performance controls
 
 - Batch embeddings.
