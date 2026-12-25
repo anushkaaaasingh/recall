@@ -145,6 +145,10 @@ export const envSchema = z
     CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(8000),
     CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(60000),
     ANTHROPIC_API_KEY: optionalString,
+    // D33: semantic hits below this score are dropped. Unset until calibrated on real embeddings.
+    SEMANTIC_MIN_SCORE: optionalString
+      .transform((value) => (value === undefined ? undefined : Number(value)))
+      .pipe(z.number().min(0).max(1).optional()),
   })
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);

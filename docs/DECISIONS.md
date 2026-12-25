@@ -328,3 +328,11 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Deviation:** `CHAT_MAX_OUTPUT_TOKENS` defaults to 8000, not 2000. With adaptive thinking, thinking tokens count toward the limit, and a cut-off response is discarded. So a low cap would waste paid calls rather than save money. The prompt (Task 5.3) keeps answers short.
 - **Dependency note:** the SDK brings in `@opentelemetry/api`. That gave vitest a second peer variant, which broke jest-dom's types in the web app. `pnpm dedupe` fixed it, and the lockfile now has one vitest variant again.
 - **Auth detail:** SDK 1.x sends the API key as `Authorization: Bearer …`. The key is read only from `ANTHROPIC_API_KEY`, and the app still starts without it: questions then return `CHAT_NOT_CONFIGURED` (503).
+
+## 2026-12-25 — Task 5.3 retrieval and prompt
+
+- **Context uses `runSearchWithText`,** the same hybrid search as `/search`. It also returns full chunk text to server code; the HTTP search response is unchanged. The per-document cap of 3 also applies to answers, so one long PDF can't fill the context.
+- **Asking about one item** adds a server-only `documentId` filter to both retrievers. In vector search it is a pre-filter, since `documentId` was already in the index's filter fields.
+- **Token estimate:** 4 characters per token. It only sizes the budget, and the provider reports real usage. The first passage is always kept, because chunks are at most 2,400 characters.
+- **Passages are wrapped as XML-like elements with their text escaped,** not as plain text with separators. That way a saved page can't close its own element or forge `<source id="S9">`. The system prompt says source text is material, not instructions.
+- **The test chat provider** now cites the `<source id>` elements it receives, so API tests in Task 5.4 exercise the real context format.

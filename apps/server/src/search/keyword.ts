@@ -22,6 +22,8 @@ export interface SearchFilters {
   tags?: readonly string[];
   /** In this collection. */
   collectionId?: string;
+  /** Only this document's chunks (server-side only: asking about one item, Task 5.3). */
+  documentId?: string;
 }
 
 export interface KeywordHit {
@@ -48,6 +50,7 @@ export function chunkFilter(userId: Types.ObjectId, filters: SearchFilters = {})
   if (filters.types && filters.types.length > 0) match.type = { $in: [...filters.types] };
   if (filters.tags && filters.tags.length > 0) match.tags = { $all: [...filters.tags] };
   if (filters.collectionId) match.collectionIds = new Types.ObjectId(filters.collectionId);
+  if (filters.documentId) match.documentId = new Types.ObjectId(filters.documentId);
   return match;
 }
 
