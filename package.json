@@ -20,7 +20,8 @@
     "smoke:embeddings": "pnpm --filter @recall/server smoke:embeddings",
     "smoke:chat": "pnpm --filter @recall/server smoke:chat",
     "calibrate:semantic": "pnpm --filter @recall/server calibrate:semantic",
-    "eval:retrieval": "pnpm --filter @recall/server eval:retrieval"
+    "eval:retrieval": "pnpm --filter @recall/server eval:retrieval",
+    "eval:answers": "pnpm --filter @recall/server eval:answers"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

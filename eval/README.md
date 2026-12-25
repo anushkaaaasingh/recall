@@ -35,3 +35,19 @@ pnpm eval:retrieval
 - **Cost with Voyage:** the corpus is about 65,000 tokens plus 40 short queries, a fraction of a cent at list prices, and inside the free allowance.
 - **Safety:** it refuses to run when `EVAL_MONGODB_URI` equals `MONGODB_URI`, and only deletes data belonging to its own fixed evaluation user.
 - **Test embeddings:** with `EMBEDDING_PROVIDER=test` the run still works, but it prints a note that the meaning and hybrid numbers don't measure real meaning search, and it suggests no `SEMANTIC_MIN_SCORE`.
+
+## Measuring answers
+
+```bash
+pnpm eval:answers --dry-run   # free: the test chat provider, checks the harness only
+pnpm eval:answers             # your configured model: shows the estimated cost, then asks
+```
+
+- **What it does:** indexes the corpus like `eval:retrieval`, then puts every question through the same answer logic as `POST /api/ai/ask` (`answerQuestion` in `apps/server/src/ai/answer.ts`).
+- **Answerable questions:** how many are answered rather than reported as insufficient evidence, how often a labelled passage was in the context, citation precision (cited passages that are labelled) and citation recall (labels whose passage was cited).
+- **Unanswerable questions:** how many are correctly reported as insufficient evidence.
+- **Usage:** real token counts from the provider and cost at list prices (`apps/server/src/eval/pricing.ts`). Output tokens include thinking.
+- **Cost (D39):** before a paid run it builds every real prompt, prints the estimated input tokens and a cost range, and asks. Without a terminal to answer, it cancels; `--yes` skips the question. With Claude Opus 5.6 at effort medium, the estimate on this corpus is $1.40 with short answers, up to $7.00 if every answer used the 8,000-token cap.
+- **Privacy:** it prints and saves scores, ids and counts, never answer text.
+
+**Reading the citation numbers:** labels mark one passage per fact. A citation of another passage that also supports the claim counts as not relevant, so citation precision is a lower bound. Check the questions listed under "Answered with no labelled citation" by hand before drawing conclusions.

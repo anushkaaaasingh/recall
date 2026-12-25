@@ -195,7 +195,8 @@ Report dataset size, test conditions, and actual measured results. Never invent 
 - **Doc hit@10:** questions with any passage of a labelled document in the top 10. A gap between it and Recall@10 means the right document was found but a different passage of it ranked higher.
 - **Latency:** p50 and p95 of the server-side `timingsMs.total` (and wall time in the JSON), nearest-rank.
 - **Calibration:** the top semantic score of each answerable question whose labelled passage ranked first, against the top score of each unanswerable question, gives a suggested `SEMANTIC_MIN_SCORE`. It isn't computed with the test embedding provider.
-- **Not measured yet:** ingestion throughput and failure rate; citation correctness comes with `pnpm eval:answers` (Task 6.3).
+- **Answers (Task 6.3):** `pnpm eval:answers` runs the ask logic (`ai/answer.ts`) on every question. Answerable: answered rate, labelled passage in context, citation precision against labels (a lower bound: an unlabelled passage can also support a claim) and citation recall. Unanswerable: rate correctly reported as insufficient evidence. Plus real tokens, list-price cost and time per question.
+- **Not measured yet:** ingestion throughput and failure rate.
 
 ## 11. Cost and performance controls
 
