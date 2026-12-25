@@ -57,6 +57,29 @@ export const conversationDetailSchema = z.strictObject({
 });
 export type ConversationDetail = z.infer<typeof conversationDetailSchema>;
 
+/** `POST /ai/ask` (Task 5.4). Without `conversationId`, a new conversation is started. */
+export const askRequestSchema = z.strictObject({
+  conversationId: objectIdSchema.optional(),
+  question: z
+    .string()
+    .trim()
+    .min(1, "Enter a question.")
+    .max(
+      QUESTION_MAX_LENGTH,
+      `Questions can be at most ${String(QUESTION_MAX_LENGTH)} characters.`,
+    ),
+  /** Ask about one item instead of the whole library. */
+  documentId: objectIdSchema.optional(),
+});
+export type AskRequest = z.infer<typeof askRequestSchema>;
+
+export const askResponseSchema = z.strictObject({
+  conversation: conversationSummarySchema,
+  question: messageSchema,
+  answer: messageSchema,
+});
+export type AskResponse = z.infer<typeof askResponseSchema>;
+
 export const listConversationsQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(LIST_LIMIT_MAX).default(20),
