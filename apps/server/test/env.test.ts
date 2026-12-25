@@ -49,7 +49,35 @@ describe("loadEnv", () => {
       EMBEDDING_MODEL: "voyage-4-lite",
       EMBEDDING_DIMENSIONS: 1024,
       VOYAGE_BASE_URL: "https://ai.mongodb.com/v1",
+      CHAT_PROVIDER: "anthropic",
+      CHAT_MODEL: "claude-opus-5-6",
+      CHAT_EFFORT: "medium",
+      CHAT_MAX_OUTPUT_TOKENS: 8000,
+      CHAT_TIMEOUT_MS: 60000,
     });
+  });
+
+  it("validates chat settings and refuses the test chat provider in production", () => {
+    const problems = problemsFor({
+      ...base,
+      CHAT_PROVIDER: "openai",
+      CHAT_EFFORT: "max",
+      CHAT_MAX_OUTPUT_TOKENS: "50",
+    });
+    expect(problems.map((p) => p.split(":")[0]).sort()).toEqual([
+      "CHAT_EFFORT",
+      "CHAT_MAX_OUTPUT_TOKENS",
+      "CHAT_PROVIDER",
+    ]);
+    const prod = problemsFor({
+      ...base,
+      ...prodStorage,
+      NODE_ENV: "production",
+      CLIENT_ORIGIN: "https://recall.example",
+      CHAT_PROVIDER: "test",
+    });
+    expect(prod.some((p) => p.startsWith("CHAT_PROVIDER"))).toBe(true);
+    expect(loadEnv({ ...base, ANTHROPIC_API_KEY: "  " }).ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it("names every missing required variable", () => {

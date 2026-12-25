@@ -138,10 +138,24 @@ export const envSchema = z
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
     AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(DEFAULT_MAX_UPLOAD_MB),
+    // Grounded answers (D30–D32). API only: the worker never calls the chat model.
+    CHAT_PROVIDER: z.enum(["anthropic", "test"]).default("anthropic"),
+    CHAT_MODEL: z.string().trim().min(1).default("claude-opus-5-6"),
+    CHAT_EFFORT: z.enum(["low", "medium", "high"]).default("medium"),
+    CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(8000),
+    CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(60000),
+    ANTHROPIC_API_KEY: optionalString,
   })
   .superRefine((env, ctx) => {
     refineStorage(env, ctx);
     refineEmbeddings(env, ctx);
+    if (env.NODE_ENV === "production" && env.CHAT_PROVIDER === "test") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CHAT_PROVIDER"],
+        message: 'The "test" chat provider does not read the sources and is refused in production.',
+      });
+    }
     if (env.NODE_ENV === "production" && env.CLIENT_ORIGIN.some((o) => !o.startsWith("https://"))) {
       ctx.addIssue({
         code: "custom",

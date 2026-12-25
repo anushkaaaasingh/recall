@@ -15,6 +15,7 @@
     "smoke:embeddings": "tsx --env-file-if-exists=../../.env src/scripts/embeddingSmoke.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@aws-sdk/client-s3": "3.1195.0",
     "@aws-sdk/lib-storage": "3.1195.0",
     "@mozilla/readability": "0.6.0",
