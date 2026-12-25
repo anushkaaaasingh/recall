@@ -322,6 +322,59 @@ describe("POST /api/documents/url", () => {
   });
 });
 
+describe("GET /api/documents/:id/file", () => {
+  async function uploaded(app: App, cookie: string): Promise<string> {
+    const res = await post(app, "/api/documents/upload", cookie).attach("file", PDF, {
+      filename: "ctmc notes.pdf",
+      contentType: "application/pdf",
+    });
+    expect(res.status).toBe(201);
+    return res.body.data.document.id as string;
+  }
+
+  it("serves the owner's original PDF inline, as a PDF only", async () => {
+    const app = appWith();
+    const cookie = await signUp(app);
+    const id = await uploaded(app, cookie);
+    const res = await request(app)
+      .get(`/api/documents/${id}/file`)
+      .set("Cookie", cookie)
+      .buffer(true)
+      .parse((r, done) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => {
+          done(null, Buffer.concat(chunks));
+        });
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toBe('inline; filename="ctmc notes.pdf"');
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect((res.body as Buffer).equals(PDF)).toBe(true);
+  });
+
+  it("is a 404 for another user's PDF and for notes, and 401 when signed out", async () => {
+    const app = appWith();
+    const ada = await signUp(app);
+    const bob = await signUp(app, "bob@example.com");
+    const id = await uploaded(app, ada);
+
+    const other = await request(app).get(`/api/documents/${id}/file`).set("Cookie", bob);
+    expect(other.status).toBe(404);
+    expect(other.headers["content-type"]).not.toBe("application/pdf");
+
+    const note = await post(app, "/api/documents/notes", ada).send({ title: "n", text: "hello" });
+    const noteFile = await request(app)
+      .get(`/api/documents/${String(note.body.data.document.id)}/file`)
+      .set("Cookie", ada);
+    expect(noteFile.status).toBe(404);
+
+    expect((await request(app).get(`/api/documents/${id}/file`)).status).toBe(401);
+  });
+});
+
 describe("POST /api/documents/upload", () => {
   it("streams the PDF into private storage and creates a queued document", async () => {
     const app = appWith();
