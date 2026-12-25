@@ -353,3 +353,12 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **No optimistic answers:** the question shows as pending while the server answers, and the saved turn replaces it. A failed question stays in the box with Try again. There's no Try again when retrying can't help: a full conversation, a refusal, or no API key.
 - **Citations:** `[n]` markers become links to the cited passage only when a citation with that number exists. Anything else stays plain text. All text is rendered as text, never HTML.
 - **Finding from the browser run:** with vector search working, a library with any items always returns its nearest passages. So the no-evidence path (no model call) only triggers for an empty library, or an item scope with no match, until `SEMANTIC_MIN_SCORE` is calibrated. Until then, unrelated questions still reach the model, which must report insufficient evidence itself. Calibration is in Task 5.6.
+
+## 2026-12-25 — Task 5.6 Week 5 checkpoint
+
+- **New scripts:**
+  - `pnpm smoke:chat` makes two real calls with fixed sample sources and checks grounding, the injected page and insufficient evidence.
+  - `pnpm calibrate:semantic` embeds 16 fixed sentences and suggests `SEMANTIC_MIN_SCORE` on Atlas's 0–1 scale, computed as (1 + cosine) / 2. When related and unrelated pairs overlap, it keeps every related pair.
+  - Neither sends user data. Their check logic is unit-tested without the network.
+- **Calibration uses fixed sentences, not your library.** It's quick and private, but a rough guide; Week 6's evaluation set gives a better-grounded value (PHASE6_PLAN Task 6.4).
+- **Proposed, not decided:** D37–D42 for Week 6, in PHASE6_PLAN.md.
