@@ -10,6 +10,7 @@ import { originCheck } from "./middleware/originCheck";
 import { requestLogger } from "./middleware/requestLogger";
 import { authRouter, type AuthEnv } from "./modules/auth/auth.routes";
 import { collectionsRouter } from "./modules/collections/collection.routes";
+import { askRouter, type AskDeps } from "./modules/conversations/ask.routes";
 import { conversationsRouter } from "./modules/conversations/conversation.routes";
 import {
   documentsRouter,
@@ -31,6 +32,8 @@ export type AppDeps = {
   documents: DocumentsDeps;
   /** Semantic retrieval used by /search (keyword search needs only MongoDB). */
   search: SearchRouterDeps;
+  /** The answer model for /ai/ask. Retrieval reuses `search.semantic`. */
+  chat: AskDeps["chat"];
 };
 
 /** Builds the Express app without listening, so tests can drive it with Supertest. */
@@ -41,6 +44,7 @@ export function createApp({
   redis,
   documents,
   search,
+  chat,
 }: AppDeps): Express {
   const app = express();
 
@@ -67,6 +71,7 @@ export function createApp({
   api.use("/documents", documentsRouter(env, documents, redis));
   api.use("/collections", collectionsRouter());
   api.use("/search", searchRouter(search, redis));
+  api.use("/ai/ask", askRouter({ chat, semantic: search.semantic }, redis));
   api.use("/ai/conversations", conversationsRouter());
   app.use("/api", api);
 
