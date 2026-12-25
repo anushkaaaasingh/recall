@@ -1,6 +1,6 @@
 # Phase 5 (Week 5): Grounded answers with citations
 
-**Status:** Approved 2026-12-25 (D30–D36, all as recommended). Done: 5.1–5.3. In progress: 5.4 and 5.5 in review.
+**Status:** Complete 2026-12-25. Tasks 5.1–5.4 merged (PRs #31–#34); 5.5 (#35) and 5.6 (this checkpoint) in review. Approved 2026-12-25 (D30–D36, all as recommended).
 
 ## Goal
 
@@ -51,7 +51,7 @@ POST /ai/ask { conversationId?, question, documentId? }
 | `CHAT_PROVIDER`          | `anthropic`       | `anthropic` or `test`. `test` is refused when `NODE_ENV=production`, like `EMBEDDING_PROVIDER`                                                                                                                                                                                 |
 | `CHAT_MODEL`             | `claude-opus-5-6` | See D30. Any model id is accepted, so changing model needs no code change                                                                                                                                                                                                      |
 | `CHAT_EFFORT`            | `medium`          | `low`, `medium` or `high`                                                                                                                                                                                                                                                      |
-| `CHAT_MAX_OUTPUT_TOKENS` | `2000`            | Caps answer length and cost                                                                                                                                                                                                                                                    |
+| `CHAT_MAX_OUTPUT_TOKENS` | `8000`            | Caps answer length and cost                                                                                                                                                                                                                                                    |
 | `CHAT_TIMEOUT_MS`        | `60000`           |                                                                                                                                                                                                                                                                                |
 | `ANTHROPIC_API_KEY`      | (empty)           | Required when `CHAT_PROVIDER=anthropic`. Without it, `/ai/ask` returns 503 with a clear message and the rest of the app works. Create the key in the Claude Console (platform.claude.com, under API keys), and put it only in your local `.env` and the host's secret settings |
 | `SEMANTIC_MIN_SCORE`     | (unset)           | See D33                                                                                                                                                                                                                                                                        |
@@ -73,3 +73,37 @@ POST /ai/ask { conversationId?, question, documentId? }
 - **Quality needs a real key.** The test provider checks the plumbing (citations, isolation, the no-evidence path) but not answer quality. `pnpm smoke:chat` and the Week 6 evaluation (citation correctness) need your Anthropic key.
 - **Prompt injection can't be fully prevented.** The defences are layered. Passages are marked as untrusted data. Output is structured and checked against a schema. Citations are validated on the server. The model has no tools, so injected text can at worst change wording, not take actions or read other users' data.
 - **Cost.** Each question is a paid call. Per-user rate limits, the output token cap and skipping the model for empty retrieval keep it bounded. Token usage is logged so Week 6 can report real cost per question.
+
+## Checkpoint (Task 5.6, 2026-12-25)
+
+All checks below ran on a fresh clone at `ec41980` (Task 5.5 plus the 5.6 scripts), using `pnpm install --frozen-lockfile`.
+
+| Check                 | Command or method                                                                                                                                | Result                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Format, lint, types   | `pnpm format:check`, `pnpm lint`, `pnpm typecheck`                                                                                               | Clean                                        |
+| Tests                 | `MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test` (Redis, moto S3 and Atlas Local running)                                                 | **681/681**: shared 67, web 90, server 524   |
+| Build                 | `pnpm build`                                                                                                                                     | Server (tsup) and web (Vite) both built      |
+| Secret scan           | `git grep` for Anthropic, Voyage, AWS and private-key patterns; `git ls-files` for `.env`                                                        | Nothing found                                |
+| Browser: Ask          | Playwright against the fresh clone's API, worker and web dev server, with Atlas Local, Redis, `CHAT_PROVIDER=test` and `EMBEDDING_PROVIDER=test` | **18/18 checks passed**                      |
+| Browser: Week 4 rerun | The Week 4 search script, unchanged                                                                                                              | **14/14 checks passed** (no regressions)     |
+| Logs                  | `grep` of the API log for the questions asked                                                                                                    | No question text; 5 `ask` events with counts |
+
+**Exit criteria:**
+
+| Criterion                                                              | Evidence                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ask across the library or one document                                 | API tests for new, follow-up and scoped questions (`ask-api.test.ts`). Browser: a scoped question cited only that item                                                                                                                                 |
+| Citations resolve to the user's live chunks from that answer's context | `resolveCitations` unit tests (5); API test with invented `[S7]`/`[S99]` ids dropped; browser: citations open the matched passage and link back                                                                                                        |
+| No false certainty                                                     | No model call when retrieval is empty (API test checks the provider wasn't called; browser check with an empty library). An answer citing nothing valid is marked insufficient. The UI shows "Not enough evidence in your library" as a distinct state |
+| Ownership on every read, write and delete                              | Conversation API tests (Task 5.1); ask with another user's conversation or item gives 404; browser: another user gets "Conversation not found" and finds none of the first user's passages                                                             |
+| Prompt injection                                                       | API test and browser run with a note that tries to close its `<source>` element and give instructions: it stays one escaped source, the system prompt is unchanged, and it's still citable as material. `smoke:chat` checks a real model ignores it    |
+
+### Still to run on your machine (needs your keys)
+
+- **`pnpm smoke:chat`.** It makes two real calls with fixed sample sources, costing about 2–5 cents with Opus 5.6 at list prices (estimate). It checks that an answerable question is cited and grounded, that the injected page is ignored, and that an unanswerable question reports insufficient evidence. It prints only the model, timing, tokens and check results.
+- **`pnpm calibrate:semantic`.** It embeds 16 fixed sentences with Voyage and suggests a `SEMANTIC_MIN_SCORE`. Put the value in `.env`, then restart the API and worker.
+
+### Found during Week 5
+
+- **The no-model path rarely triggers yet.** With vector search working, any library with items returns its nearest passages. Until `SEMANTIC_MIN_SCORE` is set, unrelated questions still reach the model, which then has to report insufficient evidence itself. The calibration script above closes this.
+- **The first browser run caught a header overflow** at 390 px after "Ask" was added to the nav. It's fixed in Task 5.5.
