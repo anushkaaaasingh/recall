@@ -78,6 +78,11 @@ describe("loadEnv", () => {
     });
     expect(prod.some((p) => p.startsWith("CHAT_PROVIDER"))).toBe(true);
     expect(loadEnv({ ...base, ANTHROPIC_API_KEY: "  " }).ANTHROPIC_API_KEY).toBeUndefined();
+    expect(loadEnv({ ...base, SEMANTIC_MIN_SCORE: "0.42" }).SEMANTIC_MIN_SCORE).toBe(0.42);
+    expect(loadEnv({ ...base, SEMANTIC_MIN_SCORE: "" }).SEMANTIC_MIN_SCORE).toBeUndefined();
+    for (const bad of ["1.5", "-0.1", "high"]) {
+      expect(problemsFor({ ...base, SEMANTIC_MIN_SCORE: bad })[0]).toMatch(/^SEMANTIC_MIN_SCORE/);
+    }
   });
 
   it("names every missing required variable", () => {

@@ -191,7 +191,13 @@ describe("TestChatProvider", () => {
     const chat = new TestChatProvider();
     const cited = await chat.generateAnswer({
       system: "",
-      messages: [{ role: "user", content: "[S2] text [S1] text [S2]" }],
+      messages: [
+        {
+          role: "user",
+          content:
+            '<source id="S2" title="a">x</source><source id="S1" title="b">y</source><source id="S2">',
+        },
+      ],
     });
     expect(cited).toMatchObject({ citationIds: ["S2", "S1"], insufficientEvidence: false });
     const none = await chat.generateAnswer({
