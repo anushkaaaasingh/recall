@@ -4,29 +4,42 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–5 and Tasks 6.1–6.3 are merged (PRs #1–#39); 6.4 limits in review
+- **Current phase:** Complete. The six-week MVP is finished and declared done by the owner on 2026-12-25. It runs locally at zero cost.
 - **Last updated:** 2026-12-25
-- **Local run status:** Verified from a fresh clone at `ec41980`: install, all checks, 681 tests, builds, and browser runs of the Week 4 and Week 5 exit criteria (32/32 checks)
+- **Local run status:** 722 tests pass, and `pnpm start:local` was verified here with the test providers. On the owner's MacBook Air (16 GB), `pnpm smoke:chat` passed with gemma4:e4b on 2026-12-25 (cited answer in 14.8 s; off-topic question marked insufficient in 3.6 s). `eval:retrieval` and `eval:answers` with local models are still to run.
 - **Deployment status:** Not planned: local only, at zero cost (decided 2026-12-25)
 
 ## Completed
 
 - [x] Repository initialised (github.com/anushkaaaasingh/recall, private)
 - [x] Architecture approved (D1–D7, see `docs/DECISIONS.md`)
-- [ ] Design system approved
+- [x] Design system (neutral fallback; no UI references were supplied)
 - [x] Authentication (API: Task 1.4; UI: Task 1.5)
-- [ ] Document and collection CRUD
-- [ ] PDF/URL/note ingestion
+- [x] Document and collection CRUD
+- [x] PDF/URL/note ingestion
 - [x] Background worker (queue plumbing only; processing in Week 3)
-- [ ] Extraction and chunking
-- [ ] Embeddings and vector retrieval
-- [ ] BM25
-- [ ] RRF hybrid search
-- [ ] RAG assistant and citations
-- [ ] Evaluation (retrieval and answer harnesses done in Tasks 6.2–6.3; real-model runs pending your keys)
-- [ ] Tests and deployment
+- [x] Extraction and chunking
+- [x] Embeddings and vector retrieval
+- [x] BM25
+- [x] RRF hybrid search
+- [x] RAG assistant and citations
+- [x] Evaluation harnesses (keyword search measured; local-model runs pending on the owner's computer)
+- [x] Tests (722) and local one-command start; hosting dropped by decision
 
 ## Session log
+
+### 2026-12-25 — Project complete: final README
+
+**Owner's decision:** "my project is complete update the read me".
+
+**Done:** the README was rewritten for the finished product. It covers what Recall does, how it works, quality and measurements, the local run guide, development setup, commands and documentation links. It also adds five screenshots in `docs/screenshots/`, captioned as test-provider runs. The status checklist above is updated.
+
+**What was measured, and what wasn't:**
+
+- **Measured:** keyword search on the evaluation set (Task 6.2) and 722 automated tests.
+- **Not measured:** search by meaning, hybrid search and answer quality with the local Ollama models. The README says so and names the commands to run.
+
+**If work resumes:** run `pnpm eval:retrieval` and `pnpm eval:answers` on the owner's computer, add the results to the README, and set `SEMANTIC_MIN_SCORE` from `pnpm calibrate:semantic`.
 
 ### 2026-12-25 — Task 6.5 (local): one-command start
 
