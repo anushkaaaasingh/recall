@@ -4,10 +4,10 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–5 and Tasks 6.1–6.2 are merged (PRs #1–#38); 6.3 is in review
+- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–5 and Tasks 6.1–6.3 are merged (PRs #1–#39); 6.4 limits in review
 - **Last updated:** 2026-12-25
 - **Local run status:** Verified from a fresh clone at `ec41980`: install, all checks, 681 tests, builds, and browser runs of the Week 4 and Week 5 exit criteria (32/32 checks)
-- **Deployment status:** Not deployed
+- **Deployment status:** Not planned: local only, at zero cost (decided 2026-12-25)
 
 ## Completed
 
@@ -27,6 +27,42 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 6.4 (part 1): limits, paging, local-only decision
+
+**Decision in this thread:** Recall runs only on the user's own computer, at zero cost, with free local models served by Ollama. D37 hosting is withdrawn, and Claude and Voyage are replaced by local models in the next task (see DECISIONS).
+
+**Done:**
+
+- **`SIGNUP_ALLOWLIST` and `SIGNUP_OPEN` (D40):** emails or `@domain` entries. The allowlist is checked before anything is stored, and unlisted emails get a 403 "invite-only" message. Unset means open signup. If `NODE_ENV=production`, the API refuses to start with no list unless `SIGNUP_OPEN=true`.
+- **`ASK_DAILY_LIMIT` (D41, default 100):** a per-user 24-hour limiter on `/api/ai/ask`, stored in Redis, after the per-minute limit.
+- **Ask sidebar paging:** loads 50 conversations at a time, with "Show more" (an infinite query).
+- **Docs:** `.env.example`, DECISIONS.
+
+**Tests:**
+
+- `env.test.ts`: parsing, malformed entries reported by position, the production rule.
+- `auth.test.ts`: matching and the 403 before signup.
+- `ask-api.test.ts`: the daily cap, with each user having their own allowance.
+- `ask.test.tsx`: Show more.
+
+**Changed files:**
+
+- `apps/server/src/config/env.ts`, `apps/server/src/modules/auth/auth.routes.ts`, `apps/server/src/modules/conversations/ask.routes.ts`, `apps/server/src/app.ts`
+- `apps/web/src/features/ask/askApi.ts`, `apps/web/src/features/ask/AskPage.tsx`
+- tests: `env`, `auth`, `ask-api`, `ask.test.tsx`
+- `.env.example`, docs: `DECISIONS`, `PHASE6_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 706 passed: shared 67, web 91, server 548
+```
+
+**Next exact task:**
+
+- **Task 6.4b:** Ollama providers for embeddings and answers (structured output, the same citation contract), config, tests with a fake Ollama server, and docs. Model choice depends on the user's RAM.
 
 ### 2026-12-25 — Task 6.3: answer evaluation
 

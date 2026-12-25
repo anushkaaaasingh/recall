@@ -23,7 +23,10 @@ import { searchRouter, type SearchRouterDeps } from "./modules/search/search.rou
 export const JSON_BODY_LIMIT = "100kb";
 
 export type AppDeps = {
-  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> & AuthEnv & DocumentsEnv;
+  env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> &
+    Partial<Pick<Env, "ASK_DAILY_LIMIT">> &
+    AuthEnv &
+    DocumentsEnv;
   logger: Logger;
   checkReadiness: ReadinessCheck;
   /** Shared store for rate limits across API instances. Omitted in most unit tests. */
@@ -71,7 +74,17 @@ export function createApp({
   api.use("/documents", documentsRouter(env, documents, redis));
   api.use("/collections", collectionsRouter());
   api.use("/search", searchRouter(search, redis));
-  api.use("/ai/ask", askRouter({ chat, semantic: search.semantic }, redis));
+  api.use(
+    "/ai/ask",
+    askRouter(
+      {
+        chat,
+        semantic: search.semantic,
+        ...(env.ASK_DAILY_LIMIT ? { dailyLimit: env.ASK_DAILY_LIMIT } : {}),
+      },
+      redis,
+    ),
+  );
   api.use("/ai/conversations", conversationsRouter());
   app.use("/api", api);
 
