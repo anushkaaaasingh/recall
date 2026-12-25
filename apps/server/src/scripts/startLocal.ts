@@ -2,7 +2,7 @@
  * pnpm start:local — runs Recall on this computer with one command (local-only, zero cost).
  *
  * 1. Checks .env, Docker, Ollama and the configured models, and says how to fix what's missing.
- * 2. Starts MongoDB (Atlas Local) and Redis with Docker Compose and waits until they're healthy.
+ * 2. Downloads (with visible progress) and starts MongoDB (Atlas Local) and Redis with Docker Compose and waits until they're healthy.
  * 3. Creates the database indexes (safe to repeat).
  * 4. Runs the API, the worker and the web app together. Ctrl+C stops all three; the Docker
  *    services keep running (`docker compose stop` stops them).
@@ -21,7 +21,7 @@ function run(command: string, args: string[]): { ok: boolean; output: string } {
   return { ok: result.status === 0, output: `${result.stdout}${result.stderr}`.trim() };
 }
 
-async function waitForHealthy(services: string[], timeoutMs = 120_000): Promise<void> {
+async function waitForHealthy(services: string[], timeoutMs = 300_000): Promise<void> {
   const until = Date.now() + timeoutMs;
   for (;;) {
     const ps = run("docker", [
@@ -89,7 +89,18 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  console.log("\nStarting MongoDB and Redis…");
+  // The first run downloads the database images (about 1 GB); show Docker's own progress.
+  console.log("\nDownloading MongoDB and Redis if needed (about 1 GB the first time)…");
+  const pull = spawnSync("docker", ["compose", "pull", "mongodb", "redis"], {
+    cwd: ROOT,
+    stdio: "inherit",
+    shell: WINDOWS,
+  });
+  if (pull.status !== 0) {
+    throw new Error("docker compose pull failed. Check your internet connection, then try again.");
+  }
+
+  console.log("\nStarting MongoDB and Redis… (the first start can take a couple of minutes)");
   const up = run("docker", ["compose", "up", "-d", "mongodb", "redis"]);
   if (!up.ok) {
     const busy = /address already in use|port is already allocated/i.test(up.output);
