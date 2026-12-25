@@ -16,7 +16,8 @@
     "smoke:chat": "tsx --env-file-if-exists=../../.env src/scripts/chatSmoke.ts",
     "calibrate:semantic": "tsx --env-file-if-exists=../../.env src/scripts/calibrateSemantic.ts",
     "eval:retrieval": "tsx --env-file-if-exists=../../.env src/scripts/evalRetrieval.ts",
-    "eval:answers": "tsx --env-file-if-exists=../../.env src/scripts/evalAnswers.ts"
+    "eval:answers": "tsx --env-file-if-exists=../../.env src/scripts/evalAnswers.ts",
+    "start:local": "tsx --env-file-if-exists=../../.env src/scripts/startLocal.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
