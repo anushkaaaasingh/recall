@@ -377,3 +377,12 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
   - Markup, code samples, images and the Specifications, Browser compatibility and See also sections were removed. Two guides were turned into PDFs and seven into HTML pages, so every ingestion path is exercised.
 - **Labels are anchor phrases, not chunk ids.** A passage counts as relevant if it contains the whole anchor. With overlapping chunks, an anchor can sit in two chunks, and either one counts.
 - **The generated corpus is excluded from Prettier** so it stays exactly as the build script writes it.
+
+## 2026-12-25 — Task 6.2 retrieval evaluation
+
+- **Metrics live in `apps/server/src/eval/metrics.ts`, not `search/metrics.ts`** as PHASE6_PLAN said. They're only used by the evaluation, so they sit with it and stay out of the request path.
+- **The evaluation indexes through the real worker code.** `createIngestionProcessor` is called directly (no queue), and web pages come from a local server through the same SSRF-checked fetcher, allowed to reach 127.0.0.1 for a fixed test hostname only. So the numbers cover extraction and chunking as they run in production.
+- **A separate database is required.** `EVAL_MONGODB_URI` must be set and must differ from `MONGODB_URI`. Only the fixed evaluation user's documents, chunks and stats are deleted, so another user's data in that database is untouched (tested).
+- **Added "Doc hit@10"** beside the planned metrics. The first run showed that keyword search finds a labelled document for all 32 answerable questions, while Recall@10 is 0.781. Without it, "right document, wrong passage" and "missed entirely" look the same.
+- **Results aren't committed.** `eval/results/` is git-ignored. Numbers that matter are copied into the docs with their date, corpus, model and sample size.
+- **No calibration from test embeddings.** The test provider hashes words, so its scores say nothing about a model's; the report suggests a `SEMANTIC_MIN_SCORE` only with a real provider.
