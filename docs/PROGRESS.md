@@ -4,8 +4,8 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Week 4 is complete (PRs #24–#29, checkpoint in Task 4.7). The Week 5 plan is waiting for approval
-- **Last updated:** 2026-12-24
+- **Current phase:** Phase 5 (Week 5, grounded answers), plan approved 2026-12-25 (D30–D36). Weeks 1–4 are merged (PRs #1–#30)
+- **Last updated:** 2026-12-25
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
 
@@ -27,6 +27,66 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 5.1: conversations
+
+**Goal:** store conversations and messages, with an owner-only conversation API, ready for `POST /ai/ask` in Task 5.4.
+
+**Done:**
+
+- **New `packages/shared/src/schemas/conversations.ts`:**
+  - citation, message, conversation summary and detail schemas;
+  - the list query and rename input;
+  - limits (title 120, question 2,000, 200 messages per conversation);
+  - `titleFromQuestion`.
+- **New `apps/server/src/modules/conversations/conversation.model.ts`:** `Conversation` and `Message` models with indexes, plus mappers that never expose `userId`, `model` or `usage`.
+- **New `conversation.routes.ts`:**
+  - list (paged, filtered by document);
+  - read with messages;
+  - rename;
+  - delete (messages first).
+  - Every query filters on the session's `userId`. Mounted at `/api/ai/conversations`.
+- **`scripts/dbIndexes.ts`:** creates the new indexes.
+- **Docs:** DATABASE §5 and API_SPEC §6.1 ("as implemented"), and the approval record in DECISIONS.
+
+**Tests:** 17 new.
+
+- `test/conversations-api.test.ts` (12) covers:
+  - sign-in required;
+  - list order, paging and the document filter;
+  - query validation;
+  - detail with ordered messages and citations;
+  - no internal fields in responses;
+  - the same 404 for another user's, missing and malformed ids;
+  - messages planted under another user aren't returned;
+  - rename with validation, including another user's conversation;
+  - the Origin check;
+  - delete cascades to its own messages only.
+- `packages/shared/src/schemas/conversations.test.ts` (5).
+
+**Changed files:**
+
+- `packages/shared/src/{index.ts, schemas/conversations.ts (new), schemas/conversations.test.ts (new)}`
+- `apps/server/src/{app.ts, scripts/dbIndexes.ts, modules/conversations/conversation.model.ts (new), modules/conversations/conversation.routes.ts (new)}`
+- `apps/server/test/conversations-api.test.ts` (new)
+- docs: `API_SPEC`, `DATABASE`, `DECISIONS`, `PHASE5_PLAN`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check   # clean
+pnpm lint           # 0 problems (after typing two test helpers and replacing Mongoose's deprecated `new: true`)
+pnpm typecheck      # 3 packages: Done
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test
+# shared 66, web 81, server 472: 619/619. The first run failed in 7 server files because Redis
+# and Docker had stopped overnight; I restarted them and re-ran the whole suite.
+```
+
+**Known issues:** none.
+
+**Next exact task:**
+
+- **Task 5.2:** the chat provider. That's the `ChatProvider` interface, the Anthropic adapter with structured output, the test provider, and the env vars.
 
 ### 2026-12-24 — Task 4.7: Week 4 checkpoint and Week 5 plan
 

@@ -296,3 +296,18 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Week 4 is complete.** Every exit criterion passed on a fresh clone; the evidence is in PHASE4_PLAN "Checkpoint".
 - **Deviation:** the latency sample used the test embedding provider and a synthetic 355-chunk corpus, not real material. It shows the cost of retrieval and ranking, but not the Voyage call. Week 6 measures again on real data.
 - **Proposed, not decided:** a minimum similarity score for meaning search (D33), plus D30–D32 and D34–D36 for Week 5. These wait for approval in PHASE5_PLAN.md.
+
+## 2026-12-25 — Week 5 plan approved
+
+- **D30–D36 approved as recommended** (decision card, 2026-12-25):
+  - Claude Opus 5.6 at `medium` effort, configurable with `CHAT_MODEL`;
+  - inline `[S1]` markers plus `citationIds`, validated by the server;
+  - top 8 passages within about 6,000 tokens, no streaming;
+  - `SEMANTIC_MIN_SCORE`, unset until calibrated;
+  - separate message collection;
+  - no model call when there is no evidence;
+  - 20 questions per user per minute, with no question or answer text in logs.
+- **Task 5.1 differences from DATABASE §5:**
+  - citations carry an `index` and a required `excerpt` snapshot;
+  - conversations carry `messageCount` and an optional `documentId`;
+  - messages store `model` and `usage` for cost reporting, which the API never returns.
