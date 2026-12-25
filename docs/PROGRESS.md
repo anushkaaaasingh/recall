@@ -4,9 +4,9 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 5 (Week 5, grounded answers), plan approved 2026-12-25 (D30–D36). Weeks 1–4 are merged (PRs #1–#30)
+- **Current phase:** Week 5 (grounded answers) complete, checkpoint in review. Week 6 plan proposed (D37–D42), waiting for approval. Weeks 1–4 and Tasks 5.1–5.4 are merged (PRs #1–#34)
 - **Last updated:** 2026-12-25
-- **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
+- **Local run status:** Verified from a fresh clone at `ec41980`: install, all checks, 681 tests, builds, and browser runs of the Week 4 and Week 5 exit criteria (32/32 checks)
 - **Deployment status:** Not deployed
 
 ## Completed
@@ -27,6 +27,45 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 5.6: Week 5 checkpoint
+
+**Goal:** verify Week 5 on a fresh clone, add the scripts that need your keys, and propose Week 6.
+
+**Done:**
+
+- **`pnpm smoke:chat`** (`src/scripts/chatSmoke.ts`, `src/scripts/lib/chatSmoke.ts`) makes two real calls with fixed sources and prints only model, time, tokens and check results.
+- **`pnpm calibrate:semantic`** (`src/scripts/calibrateSemantic.ts`, `src/scripts/lib/calibration.ts`) suggests `SEMANTIC_MIN_SCORE`.
+- **Fresh-clone checkpoint:** recorded in PHASE5_PLAN with the evidence for each exit criterion.
+- **`docs/PHASE6_PLAN.md`:** the Week 6 plan, with D37–D42 waiting for approval.
+- **Doc fix:** the PHASE5_PLAN env table showed the old 2,000 output-token default (now 8,000).
+
+**Tests:** `test/scripts.test.ts` (6) covers cosine, the Atlas score, the suggestion when separated and when overlapping, empty input, the smoke checks on the test provider, and a scripted good and bad model.
+
+**Commands run** (fresh clone at `ec41980`):
+
+```bash
+pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 681 passed: shared 67, web 90, server 524
+node /tmp/e2e55/run.cjs   # 18/18 (Ask)
+node /tmp/e2e46/run.cjs   # 14/14 (Week 4 search, rerun)
+npx tsx src/scripts/chatSmoke.ts   # with CHAT_PROVIDER=test: OK; with anthropic and no key: clear CHAT_NOT_CONFIGURED
+```
+
+**Changed files:**
+
+- `apps/server/src/scripts/{chatSmoke.ts, calibrateSemantic.ts, lib/chatSmoke.ts, lib/calibration.ts}` (new), `apps/server/test/scripts.test.ts` (new)
+- `apps/server/package.json`, `package.json`
+- docs: `PHASE5_PLAN`, `PHASE6_PLAN` (new), `DECISIONS`, `PROGRESS`
+
+**Known issues:**
+
+- **Not yet run with real keys.** Real Claude and Voyage haven't been exercised from here (no keys in this environment). You run `pnpm smoke:chat` and `pnpm calibrate:semantic` locally.
+- **`SEMANTIC_MIN_SCORE` is unset** until you run the calibration.
+
+**Next exact task:**
+
+- **Approve or change D37–D42,** then start Task 6.1, the evaluation corpus and labelled queries.
 
 ### 2026-12-25 — Task 5.5: Ask UI
 
