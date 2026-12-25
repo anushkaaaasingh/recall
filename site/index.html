@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recall: search and ask your own library</title>
+    <meta
+      name="description"
+      content="Recall keeps your PDFs, web pages and notes in one library on your own computer. Search them, or ask a question and get an answer that cites the passages it used. Free to run."
+    />
+    <link rel="canonical" href="https://anushkaaaasingh.github.io/recall/" />
+    <meta name="theme-color" content="#2f4fd1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://anushkaaaasingh.github.io/recall/" />
+    <meta property="og:title" content="Recall: search and ask your own library" />
+    <meta
+      property="og:description"
+      content="Your PDFs, web pages and notes in one private library, with search and cited answers. Free, and it runs on your own computer."
+    />
+    <meta
+      property="og:image"
+      content="https://anushkaaaasingh.github.io/recall/images/social-card.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Recall, with search results highlighting the matching words"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="copy.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <div class="hero band">
+      <header class="top">
+        <a class="logo" href="./"><img src="favicon.svg" alt="" width="28" height="28" />Recall</a>
+        <nav aria-label="Main">
+          <a class="wide" href="#features">Features</a>
+          <a class="wide" href="#questions">Questions</a>
+          <a href="https://github.com/anushkaaaasingh/recall">GitHub</a>
+          <a href="#setup">Set up</a>
+        </nav>
+      </header>
+
+      <div class="intro">
+        <h1>Find the <mark>exact passage</mark> you saved</h1>
+        <div>
+          <p>
+            Recall keeps your PDFs, web pages and notes in one library on your own computer. Search
+            them, or ask a question and get an answer that cites the passages it used.
+          </p>
+          <p class="actions">
+            <a class="button" href="#setup">Set up Recall</a>
+            <a class="button quiet" href="https://github.com/anushkaaaasingh/recall"
+              >View the code</a
+            >
+          </p>
+          <p class="small">Free to run. No subscription and no API key.</p>
+        </div>
+      </div>
+
+      <picture class="shot">
+        <source media="(max-width: 640px)" srcset="images/search-mobile.webp" />
+        <img
+          src="images/search.webp"
+          width="2240"
+          height="1520"
+          alt="Recall's search page. A search for “force validation of a cached response” lists passages from a PDF called HTTP caching, with page numbers and the matching words highlighted in yellow."
+        />
+      </picture>
+    </div>
+
+    <main id="main">
+      <section class="band features" id="features">
+        <div class="feature">
+          <div>
+            <h2>Save what you read</h2>
+            <p>
+              Upload a PDF, paste a web address or write a note. Recall pulls out the text and
+              prepares it for search in the background, and the library shows when each item is
+              ready.
+            </p>
+            <p>Tags and collections keep a growing library in order.</p>
+          </div>
+          <picture class="shot">
+            <source media="(max-width: 640px)" srcset="images/library-mobile.webp" />
+            <img
+              src="images/library.webp"
+              width="2240"
+              height="1520"
+              loading="lazy"
+              alt="The library page with 20 saved items, each showing its type, date, tags and a green Ready label, under filters for type, status and collection."
+            />
+          </picture>
+        </div>
+
+        <div class="feature flip">
+          <div>
+            <h2>Go straight to the page</h2>
+            <p>
+              A result opens at the passage that matched, not at the top of a long document. For a
+              PDF, you can open the original at that page.
+            </p>
+            <p>
+              Search by exact words, by meaning when you can't remember the wording, or by both at
+              once.
+            </p>
+          </div>
+          <picture class="shot">
+            <source media="(max-width: 640px)" srcset="images/passage-mobile.webp" />
+            <img
+              src="images/passage.webp"
+              width="2240"
+              height="1520"
+              loading="lazy"
+              alt="A matched passage from pages 6 to 7 of a PDF, with a link to open the original PDF at page 6."
+            />
+          </picture>
+        </div>
+      </section>
+
+      <section class="band ask">
+        <h2>Ask your library, and check the answer</h2>
+        <p class="lead">
+          Recall answers only from what you've saved. If your library doesn't cover the question, it
+          says so.
+        </p>
+        <ol>
+          <li>
+            <h3>It finds the passages first</h3>
+            <p>
+              Your question searches the whole library, or one item you choose. If nothing relevant
+              turns up, the AI model isn't called at all.
+            </p>
+          </li>
+          <li>
+            <h3>The answer cites them</h3>
+            <p>
+              Numbered citations link to the passages behind the answer, so you can read the
+              original wording yourself.
+            </p>
+          </li>
+          <li>
+            <h3>Every citation is checked</h3>
+            <p>
+              Recall removes any citation to a passage the model wasn't given. An answer left with
+              none is marked “Not enough evidence”.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="band private">
+        <h2>Your library stays with you</h2>
+        <div>
+          <p>
+            The app, its database and the AI models all run on your computer. Your documents and
+            questions aren't sent to an AI service.
+          </p>
+          <p>
+            You need the internet to install Recall and to save a web page. After that, searching
+            and asking work from your own machine.
+          </p>
+        </div>
+      </section>
+
+      <section class="band setup" id="setup">
+        <h2>Set up Recall</h2>
+        <p class="lead">
+          Setup uses a terminal and downloads several gigabytes. A computer with 16 GB of memory is
+          a good starting point.
+        </p>
+
+        <ol class="steps">
+          <li>
+            <div>
+              <h3>Install the free tools it needs</h3>
+              <p>Then start Docker and Ollama.</p>
+            </div>
+            <ul class="tools">
+              <li>
+                <a href="https://git-scm.com/downloads">Git</a>
+                <span>downloads the code</span>
+              </li>
+              <li>
+                <a href="https://nodejs.org/">Node.js 24</a>
+                <span>runs the app</span>
+              </li>
+              <li>
+                <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>
+                <span>runs the database</span>
+              </li>
+              <li>
+                <a href="https://ollama.com/download">Ollama</a>
+                <span>runs the AI models</span>
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div>
+              <h3>Download Recall and its models</h3>
+              <p>You only do this once. The answer model is the largest download.</p>
+            </div>
+            <div class="code">
+              <pre
+                tabindex="0"
+                aria-label="Install commands"
+              ><code>git clone https://github.com/anushkaaaasingh/recall.git
+cd recall
+corepack enable
+pnpm install
+cp .env.example .env
+ollama pull embeddinggemma
+ollama pull gemma4:e4b</code></pre>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Start it</h3>
+              <p>
+                Recall checks your setup and tells you what to fix if something is missing. When
+                it's running, open <code>http://localhost:5173</code> and create your account.
+              </p>
+            </div>
+            <div class="code">
+              <pre tabindex="0" aria-label="Start command"><code>pnpm start:local</code></pre>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="band questions" id="questions">
+        <h2>Questions</h2>
+        <div>
+          <details open>
+            <summary>How fast are the answers?</summary>
+            <p>
+              A sample question took about 15 seconds on a MacBook Air with 16 GB of memory. Without
+              a graphics chip, an answer can take a minute or more. Keyword search typically took
+              about 24 milliseconds on a 27-document test library.
+            </p>
+          </details>
+          <details>
+            <summary>How good are the results?</summary>
+            <p>
+              Keyword search put the right document in its top 10 for all 32 answerable test
+              questions. Search by meaning and answer quality haven't been measured with the local
+              models yet, so check the cited passages before you rely on an answer. The
+              <a href="https://github.com/anushkaaaasingh/recall#quality-and-measurements"
+                >full measurements</a
+              >
+              are on GitHub.
+            </p>
+          </details>
+          <details>
+            <summary>Can I use Recall online without installing it?</summary>
+            <p>No. There's no hosted version, so your library exists only where you install it.</p>
+          </details>
+          <details>
+            <summary>Can it read scanned PDFs?</summary>
+            <p>
+              Not yet. Recall needs PDFs with selectable text, and it tells you when it can't find
+              any.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="band">
+      <p class="logo"><img src="favicon.svg" alt="" width="28" height="28" />Recall</p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/anushkaaaasingh/recall">Code</a>
+        <a href="https://github.com/anushkaaaasingh/recall/blob/main/docs/ARCHITECTURE.md"
+          >How it's built</a
+        >
+        <a href="https://github.com/anushkaaaasingh/recall/issues">Report a problem</a>
+      </nav>
+      <p class="small">
+        Screenshots show the real app with articles adapted from
+        <a href="https://github.com/anushkaaaasingh/recall/blob/main/eval/corpus/ATTRIBUTION.md"
+          >MDN Web Docs</a
+        >
+        by Mozilla Contributors,
+        <a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>.
+      </p>
+    </footer>
+  </body>
+</html>
