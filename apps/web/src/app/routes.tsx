@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { AskPage } from "../features/ask/AskPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { RedirectIfAuthenticated, RequireAuth } from "../features/auth/RouteGuards";
 import { SignupPage } from "../features/auth/SignupPage";
@@ -31,6 +32,8 @@ export const routes: RouteObject[] = [
           { path: "/library/:id", element: <DocumentPage /> },
           { path: "/collections", element: <CollectionsPage /> },
           { path: "/search", element: <SearchPage /> },
+          { path: "/ask", element: <AskPage /> },
+          { path: "/ask/:id", element: <AskPage /> },
         ],
       },
     ],

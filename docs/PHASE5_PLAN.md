@@ -1,6 +1,6 @@
 # Phase 5 (Week 5): Grounded answers with citations
 
-**Status:** Approved 2026-12-25 (D30–D36, all as recommended). Done: 5.1–5.3. In progress: 5.4 in review.
+**Status:** Approved 2026-12-25 (D30–D36, all as recommended). Done: 5.1–5.3. In progress: 5.4 and 5.5 in review.
 
 ## Goal
 

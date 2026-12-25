@@ -18,15 +18,19 @@ export function AppShell() {
       </a>
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4 sm:gap-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 sm:gap-6">
             <Link to="/" className="text-lg font-bold tracking-tight text-ink">
               Recall
             </Link>
-            <nav aria-label="Main" className="flex items-center gap-3 text-sm font-medium sm:gap-4">
+            <nav
+              aria-label="Main"
+              className="flex flex-wrap items-center gap-x-3 text-sm font-medium sm:gap-x-4"
+            >
               {[
                 { to: "/", label: "Dashboard", end: true },
                 { to: "/library", label: "Library", end: false },
                 { to: "/search", label: "Search", end: false },
+                { to: "/ask", label: "Ask", end: false },
                 { to: "/collections", label: "Collections", end: false },
               ].map((item) => (
                 <NavLink
