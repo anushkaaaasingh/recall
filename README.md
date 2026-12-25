@@ -40,6 +40,7 @@ Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work loca
 - Node.js 24 LTS (`.nvmrc`; 22.12+ also works)
 - pnpm 10 (`corepack enable` or `npm i -g pnpm@10`)
 - Docker (for local MongoDB)
+- [Ollama](https://ollama.com/download), for the free local AI models
 
 ### Steps
 
@@ -48,9 +49,13 @@ pnpm install
 cp .env.example .env          # fill in values; never commit .env
 docker compose up -d          # MongoDB (Atlas Local) :27017, Redis :6379, S3 test server :9000
 pnpm db:indexes               # create MongoDB indexes and the vector search index (safe to re-run)
+ollama pull embeddinggemma    # search by meaning (about 600 MB)
+ollama pull gemma4:e4b        # answers (a few GB)
 ```
 
-With `VOYAGE_API_KEY` set in `.env`, `pnpm smoke:embeddings` makes one small real call (three fixed sentences) and checks the key, model and dimensions.
+Recall runs entirely on your computer and costs nothing: answers and search by meaning use free models through Ollama (see `.env.example`). On a computer without a graphics chip, expect an answer to take a minute or more.
+
+`pnpm smoke:embeddings` checks the embedding model and its dimensions, and `pnpm smoke:chat` checks that the answer model returns cited, structured answers. Both use fixed sample text, never your data.
 
 Run `pnpm db:indexes` again after changing `EMBEDDING_DIMENSIONS`, and once against the production database after each deploy that adds indexes.
 

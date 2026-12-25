@@ -5,7 +5,7 @@ import { z } from "zod";
  * vendor request and response mapping stays inside adapters.
  */
 export interface ChatProvider {
-  /** "anthropic" or "test". */
+  /** "anthropic", "ollama" or "test". */
   readonly name: string;
   /** The configured model id. The model that actually answered is in the result. */
   readonly model: string;
@@ -59,6 +59,15 @@ export const CHAT_ERRORS = {
   CHAT_REQUEST_REJECTED: {
     status: 502,
     message: "The answer service couldn't process this question.",
+  },
+  CHAT_LOCAL_UNREACHABLE: {
+    status: 503,
+    message: "Recall can't reach Ollama on this computer. Start Ollama, then ask again.",
+  },
+  CHAT_MODEL_MISSING: {
+    status: 503,
+    message:
+      "The answer model isn't installed on this computer. Run `ollama pull` for it, then ask again.",
   },
   CHAT_REFUSED: {
     status: 422,

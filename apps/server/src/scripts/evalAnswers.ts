@@ -7,7 +7,8 @@
  * evidence, and the real token usage and cost.
  *
  *   pnpm eval:answers --dry-run   test chat provider, free, checks the harness only
- *   pnpm eval:answers             the configured model: shows the estimated cost and asks first (D39)
+ *   pnpm eval:answers             the configured model. Local (Ollama) models are free and run
+ *                                 at once; a paid model shows the estimated cost and asks (D39)
  *   pnpm eval:answers --yes       the same without the question, for a run you've already priced
  *
  * Prints counts, rates and question ids only, never answer text. The JSON report in
@@ -19,7 +20,7 @@ import { ChatError, createChatProvider, TestChatProvider } from "../ai/chat";
 import { EmbeddingError } from "../ai/embeddings";
 import { EnvValidationError, loadEnv } from "../config/env";
 import { disconnectMongo } from "../db/mongo";
-import { estimateAnswerCost, formatAnswerReport, runAnswerEval } from "../eval/answers";
+import { estimateAnswerCost, formatAnswerReport, isLocal, runAnswerEval } from "../eval/answers";
 import { indexCorpus } from "../eval/retrieval";
 import { setUpEval, writeResult } from "./lib/evalSetup";
 
@@ -46,9 +47,15 @@ async function main(): Promise<void> {
   try {
     console.log("Indexing the corpus…");
     const { queries, labels } = await indexCorpus(deps);
-    const answerDeps = { chat, semantic: deps.semantic, logger: deps.logger, userId: deps.userId };
+    const answerDeps = {
+      chat,
+      semantic: deps.semantic,
+      logger: deps.logger,
+      userId: deps.userId,
+      contextTokens: env.CHAT_CONTEXT_TOKENS,
+    };
 
-    if (chat.name !== "test") {
+    if (!isLocal(chat)) {
       const estimate = await estimateAnswerCost(
         queries,
         answerDeps,

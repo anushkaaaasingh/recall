@@ -24,7 +24,7 @@ export const JSON_BODY_LIMIT = "100kb";
 
 export type AppDeps = {
   env: Pick<Env, "CLIENT_ORIGIN" | "TRUST_PROXY"> &
-    Partial<Pick<Env, "ASK_DAILY_LIMIT">> &
+    Partial<Pick<Env, "ASK_DAILY_LIMIT" | "CHAT_CONTEXT_TOKENS">> &
     AuthEnv &
     DocumentsEnv;
   logger: Logger;
@@ -81,6 +81,7 @@ export function createApp({
         chat,
         semantic: search.semantic,
         ...(env.ASK_DAILY_LIMIT ? { dailyLimit: env.ASK_DAILY_LIMIT } : {}),
+        ...(env.CHAT_CONTEXT_TOKENS ? { contextTokens: env.CHAT_CONTEXT_TOKENS } : {}),
       },
       redis,
     ),

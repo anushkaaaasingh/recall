@@ -60,7 +60,11 @@ export function fitToBudget<T extends { text: string }>(
 
 export async function retrieveContext(
   userId: Types.ObjectId,
-  { question, documentId }: { question: string; documentId?: string | undefined },
+  {
+    question,
+    documentId,
+    budget = CONTEXT_TOKEN_BUDGET,
+  }: { question: string; documentId?: string | undefined; budget?: number },
   deps: SearchDeps,
 ): Promise<RetrievedContext> {
   const { response, texts } = await runSearchWithText(
@@ -77,18 +81,16 @@ export async function retrieveContext(
     const text = texts.get(r.chunkId);
     return text === undefined ? [] : [{ result: r, text }];
   });
-  const sources = fitToBudget(passages, CONTEXT_TOKEN_BUDGET).map(
-    ({ result, text }, index): ContextSource => ({
-      id: `S${String(index + 1)}`,
-      chunkId: result.chunkId,
-      documentId: result.documentId,
-      title: result.title,
-      type: result.type,
-      ...(result.pageStart !== undefined ? { pageStart: result.pageStart } : {}),
-      ...(result.pageEnd !== undefined ? { pageEnd: result.pageEnd } : {}),
-      text,
-    }),
-  );
+  const sources = fitToBudget(passages, budget).map(({ result, text }, index): ContextSource => ({
+    id: `S${String(index + 1)}`,
+    chunkId: result.chunkId,
+    documentId: result.documentId,
+    title: result.title,
+    type: result.type,
+    ...(result.pageStart !== undefined ? { pageStart: result.pageStart } : {}),
+    ...(result.pageEnd !== undefined ? { pageEnd: result.pageEnd } : {}),
+    text,
+  }));
   return {
     sources,
     retrieved: passages.length,

@@ -28,6 +28,48 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 6.4b: free local models with Ollama
+
+**Goal:** zero-cost answers and search by meaning on the user's own computer (decided in this thread).
+
+**Done:**
+
+- **`apps/server/src/ai/ollama/`:** `client.ts` (HTTP and error mapping), `embeddings.ts` (`/api/embed`, batches of 16, task prefixes, size check) and `chat.ts` (`/api/chat` with the answer JSON schema, temperature 0, cut-off and schema checks, usage).
+- **Config:** `EMBEDDING_PROVIDER` and `CHAT_PROVIDER` accept `ollama`, and `OLLAMA_URL`, `OLLAMA_NUM_CTX` and `CHAT_CONTEXT_TOKENS` are new. 768 dimensions are allowed, the answer timeout ceiling is now 15 minutes, and choosing `ollama` with a Claude or Voyage model name fails at startup.
+- **Defaults:** `.env.example` now defaults to Ollama with `embeddinggemma` and `gemma4:e4b`, tuned for 16 GB of RAM without a graphics chip. The README setup now includes `ollama pull`.
+- **Evaluation:** local models count as free, and the passage budget is configurable throughout the ask path.
+
+**Tests:**
+
+- `test/ai/ollama.test.ts` (9), against a fake Ollama server:
+  - batching and prefixes;
+  - size mismatch refused;
+  - missing model, bad body and unreachable server, with no input leaked;
+  - the chat request shape and parsed answer;
+  - cut-off, malformed and incomplete replies refused;
+  - missing model and Ollama not running;
+  - factories.
+- `env.test.ts`: Ollama settings and mismatch guards.
+- `ask-api.test.ts`: a lower `CHAT_CONTEXT_TOKENS` sends fewer passages.
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 717 passed: shared 67, web 91, server 559
+pnpm build   # ok
+```
+
+**Known issues:**
+
+- **No real Ollama run yet.** This environment can't download Ollama models. On your computer, run `ollama pull embeddinggemma` and `ollama pull gemma4:e4b`, then `pnpm smoke:embeddings`, `pnpm smoke:chat` and `pnpm eval:answers`, which is free with local models.
+- **Speed is unmeasured.** On a processor, an answer may take a minute or more.
+- **Re-index after switching from Voyage:** run `pnpm db:indexes`, then retry items, because the vectors from the two models can't be mixed.
+
+**Next exact task:**
+
+- **Task 6.5 (local version):** one-command local start (a `pnpm start:local` that checks Docker, Ollama and the models, then runs the API, worker and web), plus a first-run guide in the README.
+
 ### 2026-12-25 — Task 6.4 (part 1): limits, paging, local-only decision
 
 **Decision in this thread:** Recall runs only on the user's own computer, at zero cost, with free local models served by Ollama. D37 hosting is withdrawn, and Claude and Voyage are replaced by local models in the next task (see DECISIONS).
