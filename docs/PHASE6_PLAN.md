@@ -1,6 +1,6 @@
 # Phase 6 (Week 6): Evaluation, polish and launch
 
-**Status:** Proposed 2026-12-25. Waiting for approval of D37–D42.
+**Status:** Approved 2026-12-25 (D37–D42, all as recommended). In progress: 6.1 in review.
 
 ## Goal
 

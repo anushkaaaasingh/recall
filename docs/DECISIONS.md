@@ -362,3 +362,18 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
   - Neither sends user data. Their check logic is unit-tested without the network.
 - **Calibration uses fixed sentences, not your library.** It's quick and private, but a rough guide; Week 6's evaluation set gives a better-grounded value (PHASE6_PLAN Task 6.4).
 - **Proposed, not decided:** D37–D42 for Week 6, in PHASE6_PLAN.md.
+
+## 2026-12-25 — Week 6 approved; Task 6.1 evaluation set
+
+- **D37–D42 approved as recommended** (in this thread, 2026-12-25):
+  - **D37:** Render (API and worker) plus Vercel, Atlas Free, Render Key Value and R2.
+  - **D38:** a small hand-made, openly licensed corpus.
+  - **D39:** answer evaluation runs on demand, with the cost shown first.
+  - **D40:** signup allowlist.
+  - **D41:** 100 questions per user per day.
+  - **D42:** early users after launch.
+- **Corpus source: MDN Web Docs, not Wikipedia.** This differs from the D38 examples. MDN's prose is CC BY-SA 2.5, it's reachable from this environment (via raw.githubusercontent.com, at a pinned commit), and technical documentation is what Recall is for.
+  - The corpus is a derivative and stays under CC BY-SA 2.5, with attribution in `eval/corpus/ATTRIBUTION.md`. It's separate files, so the code's licence is unaffected.
+  - Markup, code samples, images and the Specifications, Browser compatibility and See also sections were removed. Two guides were turned into PDFs and seven into HTML pages, so every ingestion path is exercised.
+- **Labels are anchor phrases, not chunk ids.** A passage counts as relevant if it contains the whole anchor. With overlapping chunks, an anchor can sit in two chunks, and either one counts.
+- **The generated corpus is excluded from Prettier** so it stays exactly as the build script writes it.
