@@ -7,10 +7,9 @@ import {
 import { Router } from "express";
 import type { Redis } from "ioredis";
 import { trusted, Types } from "mongoose";
-import { resolveCitations } from "../../ai/citations";
-import { ChatError, type ChatProvider, type ChatResult, type ChatTurn } from "../../ai/chat";
-import { retrieveContext, type RetrievedContext } from "../../ai/context";
-import { buildChatInput, HISTORY_TURNS } from "../../ai/prompt";
+import { answerQuestion, NO_EVIDENCE_ANSWER, type AnsweredQuestion } from "../../ai/answer";
+import { ChatError, type ChatProvider, type ChatTurn } from "../../ai/chat";
+import { HISTORY_TURNS } from "../../ai/prompt";
 import { AppError } from "../../lib/errors";
 import { parseInput, sendSuccess } from "../../lib/http";
 import { createRateLimiter } from "../../middleware/rateLimit";
@@ -30,10 +29,8 @@ import { findOwnedConversation } from "./conversation.routes";
 
 export type AskDeps = { chat: ChatProvider; semantic: SemanticSearch };
 
-/** Shown when retrieval finds nothing, so no model is called (D35). */
-export const NO_EVIDENCE_ANSWER =
-  "I couldn't find anything in your library about this, so I can't answer it from your sources. " +
-  "Try different words, or add material on this topic first.";
+/** Re-exported for existing importers; defined with the shared answer logic. */
+export { NO_EVIDENCE_ANSWER };
 
 const conversationFull = () =>
   new AppError(
@@ -87,46 +84,25 @@ export function askRouter(deps: AskDeps, redis?: Redis): Router {
 
     const history = existing ? await recentTurns(userId, existing._id) : [];
 
-    let context: RetrievedContext;
+    let answered: AnsweredQuestion;
     try {
-      context = await retrieveContext(
+      answered = await answerQuestion(
         new Types.ObjectId(userId),
-        { question: input.question, documentId },
-        { semantic: deps.semantic, logger: req.log },
+        { question: input.question, documentId, history },
+        { chat: deps.chat, semantic: deps.semantic, logger: req.log },
       );
     } catch (err) {
       if (err instanceof SearchUnavailableError) {
         throw new AppError(503, "SERVICE_UNAVAILABLE", err.userMessage);
       }
+      // Nothing has been saved yet, so a retry doesn't leave a duplicate question behind.
+      if (err instanceof ChatError) {
+        req.log.warn({ event: "ask.failed", reason: err.code }, "Answering failed");
+        throw toAppError(err);
+      }
       throw err;
     }
-
-    // No evidence: say so without calling the model (D35).
-    let result: ChatResult | undefined;
-    if (context.sources.length > 0) {
-      try {
-        result = await deps.chat.generateAnswer(
-          buildChatInput({ question: input.question, sources: context.sources, history }),
-        );
-      } catch (err) {
-        // Nothing has been saved yet, so a retry doesn't leave a duplicate question behind.
-        if (err instanceof ChatError) {
-          req.log.warn(
-            { event: "ask.failed", reason: err.code, sources: context.sources.length },
-            "Answering failed",
-          );
-          throw toAppError(err);
-        }
-        throw err;
-      }
-    }
-    const resolved = result
-      ? resolveCitations(result.answer, result.citationIds, context.sources)
-      : { content: NO_EVIDENCE_ANSWER, citations: [], dropped: 0 };
-    // The model saying "insufficient" wins; so does an answer that cites nothing it was given.
-    const insufficientEvidence =
-      !result || result.insufficientEvidence || resolved.citations.length === 0;
-    const content = resolved.content || NO_EVIDENCE_ANSWER;
+    const { context, result, resolved, content, insufficientEvidence } = answered;
 
     // Reserve two message slots atomically, so concurrent questions can't pass the cap.
     let conversation: ConversationRecord | null;

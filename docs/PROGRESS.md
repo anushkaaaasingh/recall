@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–4 and Tasks 5.1–5.4 are merged (PRs #1–#34); 5.5 and 5.6 are in review
+- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–5 and Tasks 6.1–6.2 are merged (PRs #1–#38); 6.3 is in review
 - **Last updated:** 2026-12-25
 - **Local run status:** Verified from a fresh clone at `ec41980`: install, all checks, 681 tests, builds, and browser runs of the Week 4 and Week 5 exit criteria (32/32 checks)
 - **Deployment status:** Not deployed
@@ -23,10 +23,60 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] BM25
 - [ ] RRF hybrid search
 - [ ] RAG assistant and citations
-- [ ] Evaluation (retrieval harness done in Task 6.2; answer evaluation next)
+- [ ] Evaluation (retrieval and answer harnesses done in Tasks 6.2–6.3; real-model runs pending your keys)
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 6.3: answer evaluation
+
+**Goal:** `pnpm eval:answers`, which measures grounded answers on the evaluation set (PHASE6_PLAN Task 6.3, D39).
+
+**Done:**
+
+- **`apps/server/src/ai/answer.ts`:** `answerQuestion` (retrieve, call the model only with evidence, validate citations), extracted from the ask route, which now calls it. `NO_EVIDENCE_ANSWER` moved with it and is re-exported from the route.
+- **`apps/server/src/eval/answers.ts`:** citation scoring, the evaluation runner, the cost estimate built from the real prompts, a summary and the console table. **`eval/pricing.ts`:** list prices with source and date.
+- **`apps/server/src/scripts/evalAnswers.ts`** with `--dry-run` and `--yes`, and the `eval:answers` scripts. The shared setup moved to `scripts/lib/evalSetup.ts` and `evalResults.ts`; `evalRetrieval.ts` uses it (same results after the move).
+- **Docs:** `eval/README.md`, `docs/AI_SEARCH.md` §10, DECISIONS.
+
+**Dry run** (test chat provider, Atlas Local, test embeddings): 40 questions, no errors. The cost estimate for Claude Opus 5.6 at effort medium is about 150,800 input tokens, $1.40 with short answers and up to $7.00 at the output cap. These are estimates; no real model was called.
+
+**Tests:** `test/eval-answers.test.ts` (5):
+
+- citation scoring;
+- pricing, with unknown models returning null;
+- a dry run of all 40 questions with no answer text in the report;
+- a scripted model with known abstentions and one ChatError, checking every rate, the error count and that the total cost becomes unknown;
+- the cost estimate calling no model.
+
+**Changed files:**
+
+- `apps/server/src/ai/answer.ts`, `apps/server/src/eval/answers.ts`, `apps/server/src/eval/pricing.ts` (new)
+- `apps/server/src/scripts/evalAnswers.ts`, `apps/server/src/scripts/lib/evalSetup.ts`, `apps/server/src/scripts/lib/evalResults.ts` (new)
+- `apps/server/test/eval-answers.test.ts` (new)
+- `apps/server/src/modules/conversations/ask.routes.ts`, `apps/server/src/scripts/evalRetrieval.ts`
+- `package.json`, `apps/server/package.json`, `eval/README.md`
+- docs: `AI_SEARCH`, `DECISIONS`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 699 passed: shared 67, web 90, server 542
+pnpm build   # ok
+pnpm eval:answers --dry-run   # 40 questions, 0 errors
+CHAT_PROVIDER=anthropic ANTHROPIC_API_KEY=<fake> pnpm eval:answers </dev/null   # estimate shown, cancelled, no call made
+pnpm eval:retrieval   # unchanged after the refactor
+```
+
+**Known issues:**
+
+- **No real answer numbers yet.** They need your Anthropic key: run `pnpm eval:answers` on your machine. It costs about $1.40 to $7.00 with Opus 5.6.
+- **Citation precision is a lower bound** (see `eval/README.md`).
+
+**Next exact task:**
+
+- **Task 6.4:** fixes from the numbers. That covers a calibrated `SEMANTIC_MIN_SCORE` once your real runs exist, conversation list paging, `ASK_DAILY_LIMIT` (D41) and `SIGNUP_ALLOWLIST` (D40), each with tests.
 
 ### 2026-12-25 — Task 6.2: retrieval evaluation
 
