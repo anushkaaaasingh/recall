@@ -6,7 +6,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 - **Current phase:** Complete. The six-week MVP is finished and declared done by the owner on 2026-12-25. It runs locally at zero cost.
 - **Last updated:** 2026-12-25
-- **Local run status:** 722 tests pass, and `pnpm start:local` was verified here with the test providers. Real Ollama models haven't been run yet; that needs the owner's computer.
+- **Local run status:** 722 tests pass, and `pnpm start:local` was verified here with the test providers. On the owner's MacBook Air (16 GB), `pnpm smoke:chat` passed with gemma4:e4b on 2026-12-25 (cited answer in 14.8 s; off-topic question marked insufficient in 3.6 s). `eval:retrieval` and `eval:answers` with local models are still to run.
 - **Deployment status:** Not planned: local only, at zero cost (decided 2026-12-25)
 
 ## Completed

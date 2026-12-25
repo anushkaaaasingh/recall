@@ -46,6 +46,7 @@ Design details are in [Architecture](docs/ARCHITECTURE.md), [AI and search](docs
 - **722 automated tests** (shared 67, web 91, server 564), plus lint, strict typecheck and build, all run in CI on every pull request. Browser runs checked each week's goals end to end.
 - **Evaluation set:** 27 openly licensed MDN Web Docs pages (notes, web pages and PDFs) with 40 labelled questions, 8 of which have no answer in the set ([eval/README.md](eval/README.md)).
 - **Keyword search, measured** on that set (Atlas Local, 32 answerable questions, top 10, 2026-12-25): Recall@5 0.750, Recall@10 0.781, MRR 0.572, NDCG@10 0.622, and the right document in the top 10 for every question. A search took about 24 ms on the server in a typical run and 29 ms at the slow end.
+- **Local answer model, smoke check** (`pnpm smoke:chat`, gemma4:e4b on an Apple-silicon MacBook Air with 16 GB, 2026-12-25): the answerable sample question got a cited answer in 14.8 s with no invented citations, and the off-topic question was correctly marked "not enough evidence" in 3.6 s. This is two fixed sample questions, not a quality score.
 - **Not yet measured with the local models:** search by meaning, hybrid search and answer quality. Run them on your computer with `pnpm eval:retrieval` and `pnpm eval:answers` (both free with Ollama); the numbers above will be joined by those results.
 
 ## Run Recall on your computer
@@ -73,7 +74,7 @@ pnpm start:local
 
 It checks Docker, Ollama and both models, and if anything is missing it says exactly what to run. Then it starts MongoDB and Redis, creates the database indexes, and runs the API, the worker and the web app together. Open http://localhost:5173 and create your account. Ctrl+C stops Recall, and `docker compose stop` also stops the databases.
 
-**What to expect:** on a computer without a graphics chip, an answer can take a minute or more, and saving a long PDF takes a while to index. With a graphics chip, or for better answers, set `CHAT_MODEL=qwen3.5:9b` in `.env` and run `ollama pull qwen3.5:9b`.
+**What to expect:** on an Apple-silicon Mac with 16 GB, a sample answer took about 15 seconds. On a computer without a graphics chip, an answer can take a minute or more, and saving a long PDF takes a while to index. With a graphics chip, or for better answers, set `CHAT_MODEL=qwen3.5:9b` in `.env` and run `ollama pull qwen3.5:9b`.
 
 ## Development setup
 
