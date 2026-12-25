@@ -1,5 +1,7 @@
 # Phase 6 (Week 6): Evaluation, polish and launch
 
+> **Changed 2026-12-25:** Recall runs locally at zero cost. Task 6.5 (deployment) is replaced by a one-command local setup, and D37 is withdrawn. Answers and embeddings move to free local models via Ollama. See DECISIONS.
+
 **Status:** Approved 2026-12-25 (D37–D42, all as recommended). In progress: 6.1 in review.
 
 ## Goal

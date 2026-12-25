@@ -93,6 +93,26 @@ describe("Ask page", () => {
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
   });
 
+  it("loads older conversations a page at a time with Show more", async () => {
+    const make = (n: number) =>
+      summary({ id: n.toString(16).padStart(24, "0"), title: `Conversation ${String(n)}` });
+    const pages = [Array.from({ length: 50 }, (_, i) => make(i + 1)), [make(51)]];
+    fakeApi((req) => {
+      if (req.path === "/auth/me") return ok({ user });
+      if (req.path.startsWith("/ai/conversations?")) {
+        const page = Number(new URLSearchParams(req.path.split("?")[1]).get("page"));
+        return ok({ items: pages[page - 1] ?? [], page, limit: 50, total: 51 });
+      }
+      return fail(404, "NOT_FOUND", "Not found.");
+    });
+    renderApp("/ask");
+    expect(await screen.findByText("Conversation 50")).toBeInTheDocument();
+    expect(screen.queryByText("Conversation 51")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Conversation 51")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
   it("asks a question, shows the pending state, then opens the conversation", async () => {
     let release: (() => void) | undefined;
     const response: AskResponse = {

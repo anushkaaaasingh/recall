@@ -7,7 +7,7 @@ import {
   type AskResponse,
   type ConversationDetail,
 } from "@recall/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiClientError, apiRequest } from "../../lib/api";
 
@@ -26,14 +26,17 @@ const conversationEnvelope = z.object({ conversation: conversationSummarySchema 
 const noRetryOn = (statuses: number[]) => (count: number, error: Error) =>
   !(error instanceof ApiClientError && statuses.includes(error.status)) && count < 1;
 
+/** Newest first, a page at a time; the sidebar asks for the next page with "Show more". */
 export function useConversations() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: conversationKeys.list(),
-    queryFn: ({ signal }) =>
-      apiRequest(`/ai/conversations?limit=${String(CONVERSATION_LIST_LIMIT)}`, {
-        schema: listSchema,
-        signal,
-      }),
+    initialPageParam: 1,
+    queryFn: ({ signal, pageParam }) =>
+      apiRequest(
+        `/ai/conversations?limit=${String(CONVERSATION_LIST_LIMIT)}&page=${String(pageParam)}`,
+        { schema: listSchema, signal },
+      ),
+    getNextPageParam: (last) => (last.page * last.limit < last.total ? last.page + 1 : undefined),
   });
 }
 

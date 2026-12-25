@@ -127,6 +127,29 @@ function refineStorage(env: StorageEnv, ctx: z.RefinementCtx): void {
   }
 }
 
+/**
+ * Comma-separated emails (`ana@example.com`) or domains (`@example.com`), matched
+ * case-insensitively. Empty or unset means no allowlist.
+ */
+const signupAllowlistSchema = optionalString.transform((value, ctx) => {
+  if (value === undefined) return undefined;
+  const entries = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  for (const entry of entries) {
+    if (!/^([^@\s,]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(entry)) {
+      // Name the position, never the value: the list holds people's emails.
+      ctx.addIssue({
+        code: "custom",
+        message: `Entry ${String(entries.indexOf(entry) + 1)} isn't an email or an @domain.`,
+      });
+      return z.NEVER;
+    }
+  }
+  return entries.length > 0 ? entries : undefined;
+});
+
 export const envSchema = z
   .object({
     ...baseEnvShape,
@@ -138,6 +161,11 @@ export const envSchema = z
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
     AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(DEFAULT_MAX_UPLOAD_MB),
+    // D40: who may sign up. Unset means open (local development only; see the production rule).
+    SIGNUP_ALLOWLIST: signupAllowlistSchema,
+    SIGNUP_OPEN: z.stringbool().default(false),
+    // D41: questions per user per 24 hours, on top of the per-minute limit.
+    ASK_DAILY_LIMIT: z.coerce.number().int().min(1).max(10_000).default(100),
     // Grounded answers (D30–D32). API only: the worker never calls the chat model.
     CHAT_PROVIDER: z.enum(["anthropic", "test"]).default("anthropic"),
     CHAT_MODEL: z.string().trim().min(1).default("claude-opus-5-6"),
@@ -165,6 +193,14 @@ export const envSchema = z
         code: "custom",
         path: ["CLIENT_ORIGIN"],
         message: "Origins must use https in production.",
+      });
+    }
+    if (env.NODE_ENV === "production" && !env.SIGNUP_ALLOWLIST && !env.SIGNUP_OPEN) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SIGNUP_ALLOWLIST"],
+        message:
+          "Required in production: list the emails or @domains that may sign up, or set SIGNUP_OPEN=true to allow anyone.",
       });
     }
     if (env.NODE_ENV === "production" && !env.COOKIE_SECURE) {
