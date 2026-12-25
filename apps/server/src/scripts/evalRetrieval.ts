@@ -9,132 +9,23 @@
  * MongoDB only keyword search runs. Cost with Voyage: the corpus is about 250,000 characters
  * (roughly 65,000 tokens) plus 40 short queries, a fraction of a cent at list prices.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import mongoose, { Types } from "mongoose";
 import { z } from "zod";
-import { createEmbeddingProvider, EmbeddingError } from "../ai/embeddings";
-import { EnvValidationError, loadWorkerEnv } from "../config/env";
-import { connectMongo, disconnectMongo } from "../db/mongo";
-import {
-  CHUNKS_COLLECTION,
-  ensureVectorIndex,
-  VECTOR_INDEX_NAME,
-  VectorSearchUnsupportedError,
-} from "../db/vectorIndex";
-import { DEFAULT_EXTRACTION_LIMITS } from "../ingestion/extractors";
-import { EVAL_DIR } from "../eval/dataset";
+import { EmbeddingError } from "../ai/embeddings";
+import { EnvValidationError } from "../config/env";
+import { disconnectMongo } from "../db/mongo";
 import { formatReport, runRetrievalEval } from "../eval/retrieval";
-import { createLogger } from "../lib/logger";
-import { ChunkModel } from "../modules/chunks/chunk.model";
-import { CorpusStatsModel } from "../modules/chunks/corpusStats";
-import { DocumentModel } from "../modules/documents/document.model";
-import { QueryVectorCache } from "../search/queryCache";
-import { createSemanticSearch } from "../search/semantic";
-import { LocalDiskStorage } from "../storage/localDisk";
-
-/** Fixed, so repeated runs replace the same throwaway library. */
-const EVAL_USER_ID = new Types.ObjectId("000000000000000000e0a1e0");
+import { setUpEval, writeResult } from "./lib/evalSetup";
 
 async function main(): Promise<void> {
-  const env = loadWorkerEnv();
-  // The same rule the API applies to SEMANTIC_MIN_SCORE (the worker env doesn't carry it).
-  const semanticMinScore = z.coerce
-    .number()
-    .min(0)
-    .max(1)
-    .optional()
-    .parse(process.env.SEMANTIC_MIN_SCORE?.trim() || undefined);
-  const chunkOptions = {
-    targetChars: env.CHUNK_TARGET_CHARS,
-    overlapChars: env.CHUNK_OVERLAP_CHARS,
-    maxChars: env.CHUNK_MAX_CHARS,
-  };
-  const evalUri = z
-    .string()
-    .min(1, "Set EVAL_MONGODB_URI to a database used only for evaluation.")
-    .parse(process.env.EVAL_MONGODB_URI ?? "");
-  if (evalUri === env.MONGODB_URI) {
-    throw new Error(
-      "EVAL_MONGODB_URI must differ from MONGODB_URI, so evaluation never touches real data.",
-    );
-  }
-  const logger = createLogger({ ...env, LOG_LEVEL: "warn" }, undefined, "recall-eval");
-  await connectMongo(evalUri, logger);
+  const { deps } = await setUpEval();
   try {
-    await Promise.all([
-      DocumentModel.createIndexes(),
-      ChunkModel.syncIndexes(),
-      CorpusStatsModel.createIndexes(),
-    ]);
-    const embeddings = createEmbeddingProvider(env, logger);
-    let vectorReady = true;
-    try {
-      await ensureVectorIndex(mongoose.connection, env.EMBEDDING_DIMENSIONS);
-    } catch (err) {
-      if (!(err instanceof VectorSearchUnsupportedError)) throw err;
-      vectorReady = false;
-      console.log("Vector search isn't available on this database: only keyword search will run.");
-    }
-    const semantic = createSemanticSearch({
-      embeddings,
-      cache: new QueryVectorCache(),
-      connection: mongoose.connection,
-      minScore: semanticMinScore,
-    });
-    const storage = new LocalDiskStorage(mkdtempSync(path.join(tmpdir(), "recall-eval-")));
-
-    // Atlas indexes new vectors asynchronously; wait until a broad query sees them all.
-    const waitForVectorIndex = async (chunkCount: number) => {
-      const queryVector = await embeddings.embedQuery("HTTP");
-      const until = Date.now() + 120_000;
-      for (;;) {
-        const rows = await mongoose.connection
-          .collection(CHUNKS_COLLECTION)
-          .aggregate<{ n: number }>([
-            {
-              $vectorSearch: {
-                index: VECTOR_INDEX_NAME,
-                path: "embedding",
-                queryVector,
-                numCandidates: Math.min(10_000, chunkCount * 2),
-                limit: chunkCount,
-                filter: { userId: { $eq: EVAL_USER_ID } },
-              },
-            },
-            { $count: "n" },
-          ])
-          .toArray();
-        if ((rows[0]?.n ?? 0) >= chunkCount || Date.now() > until) return;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-    };
-
     console.log("Indexing the corpus and running 40 questions in 3 modes…");
-    const report = await runRetrievalEval({
-      semantic,
-      embeddings,
-      storage,
-      logger,
-      userId: EVAL_USER_ID,
-      semanticMinScore,
-      chunkOptions,
-      limits: { ...DEFAULT_EXTRACTION_LIMITS, maxPages: env.PDF_MAX_PAGES },
-      ...(vectorReady ? { waitForVectorIndex } : {}),
-    });
+    const report = await runRetrievalEval(deps);
     console.log("");
     console.log(formatReport(report));
-
-    const outDir = path.join(EVAL_DIR, "results");
-    mkdirSync(outDir, { recursive: true });
-    const file = path.join(
-      outDir,
-      `retrieval-${report.generatedAt.slice(0, 10)}-${report.embedding.model.replace(/[^a-z0-9.-]/gi, "_")}.json`,
-    );
-    writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+    const file = writeResult("retrieval", report.generatedAt, report.embedding.model, report);
     console.log("");
-    console.log(`Full report: ${path.relative(process.cwd(), file)}`);
+    console.log(`Full report: ${file}`);
   } finally {
     await disconnectMongo();
   }
