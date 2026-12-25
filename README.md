@@ -1,37 +1,53 @@
 # Recall
 
-Recall is a personal AI knowledge and research engine for saving, organising, searching, and asking questions about PDFs, URLs, articles, technical documents, newsletters, and notes.
+Recall is a personal knowledge and research engine. Save PDFs, web pages and notes, organise them with tags and collections, find things with keyword, meaning-based or hybrid search, and ask questions that are answered only from your own library, with clickable citations to the passages used.
 
-## Product goal
+It runs entirely on your own computer and costs nothing: answers and search by meaning use free local models through [Ollama](https://ollama.com), so nothing you save leaves your machine.
 
-A user should be able to save a source, let Recall process it, find it later using keyword or semantic search, and ask questions with answers grounded in clickable source citations.
+![Hybrid search with highlighted matches and which retriever found each passage](docs/screenshots/19-search-hybrid.png)
 
-## Planned stack
+## What it does
 
-- React + TypeScript + Vite + Tailwind
-- Node.js + Express + TypeScript
-- MongoDB + Mongoose
-- Redis + BullMQ background worker
-- Embedding and chat provider adapters
-- BM25 + vector retrieval + Reciprocal Rank Fusion
+- **Save anything:** upload PDFs (with page numbers kept), save a web page by URL (fetched safely and cleaned to its article text), or write a note. Tag items and group them into collections.
+- **Background processing:** a separate worker extracts text, splits it into overlapping passages, indexes it for keyword search and embeds it for search by meaning. The library shows each step live, explains any failure in plain words and offers Retry only when it can help.
+- **Three kinds of search:**
+  - **Keyword:** BM25, implemented from scratch, with term statistics kept per user.
+  - **Meaning:** vector search with MongoDB Atlas Vector Search.
+  - **Hybrid:** both, merged with Reciprocal Rank Fusion (also implemented from scratch). Each result shows which retriever found it, highlights the matching words and opens the document at the exact passage.
+- **Grounded answers:** Ask about the whole library or one item. Recall retrieves the best passages, the model must answer only from them and cite them, and the server checks every citation: a cited passage that wasn't supplied is removed, and an answer without valid citations is marked "Not enough evidence". When nothing relevant is found, the model isn't called at all.
+- **Private by design:** every read, write, search and background job is scoped to the signed-in user (tested for each feature). Logs never contain document text, questions or answers.
 
-## Documentation
+| Library with processing status                    | Answer with checked citations              |
+| ------------------------------------------------- | ------------------------------------------ |
+| ![Library](docs/screenshots/14-library-ready.png) | ![Ask](docs/screenshots/24-ask-answer.png) |
 
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database design](docs/DATABASE.md)
-- [API specification](docs/API_SPEC.md)
-- [AI and search](docs/AI_SEARCH.md)
-- [Six-week roadmap](docs/ROADMAP.md)
-- [Phase 1 plan and review](docs/PHASE1_PLAN.md)
-- [Phase 2 plan (proposal)](docs/PHASE2_PLAN.md)
-- [Decision log](docs/DECISIONS.md)
-- [Progress log](docs/PROGRESS.md)
-- [Claude instructions](CLAUDE.md)
+_The screenshots come from automated browser runs with the built-in test providers, so the answer text reads "Test answer based on…". With Ollama the same screen shows the model's answer._
 
-## Project status
+## How it works
 
-Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work locally. Library, search and AI features are not built yet. Do not treat planned features as implemented until they exist and have been tested.
+```text
+apps/web (React)  ──/api──▶  apps/server API (Express)  ──▶  MongoDB (Atlas Local): items, passages, vectors
+                                     │  enqueue                    ▲
+                                     ▼                             │
+                                  Redis (BullMQ)  ──▶  apps/server worker: extract → chunk → BM25 stats → embed
+                                                                   │
+                                     Ollama (local models): embeddings and answers
+```
+
+- **Modular monolith:** one server package with two entry points, the API (`src/api.ts`) and the worker (`src/worker.ts`), run as separate processes.
+- **Provider interfaces:** embeddings and answers sit behind small interfaces with Ollama (default), Voyage and Claude adapters, plus deterministic test providers for CI.
+- **Validation everywhere:** shared Zod schemas validate every request and every environment variable; the server refuses to start with a bad setting and names it.
+- **Stack:** React, TypeScript (strict), Vite, Tailwind, TanStack Query; Node.js, Express 5, Zod, Mongoose; Redis and BullMQ; Vitest and Supertest.
+
+Design details are in [Architecture](docs/ARCHITECTURE.md), [AI and search](docs/AI_SEARCH.md), [Database](docs/DATABASE.md) and the [API](docs/API_SPEC.md).
+
+## Quality and measurements
+
+- **722 automated tests** (shared 67, web 91, server 564), plus lint, strict typecheck and build, all run in CI on every pull request. Browser runs checked each week's goals end to end.
+- **Evaluation set:** 27 openly licensed MDN Web Docs pages (notes, web pages and PDFs) with 40 labelled questions, 8 of which have no answer in the set ([eval/README.md](eval/README.md)).
+- **Keyword search, measured** on that set (Atlas Local, 32 answerable questions, top 10, 2026-12-25): Recall@5 0.750, Recall@10 0.781, MRR 0.572, NDCG@10 0.622, and the right document in the top 10 for every question. A search took about 24 ms on the server in a typical run and 29 ms at the slow end.
+- **Local answer model, smoke check** (`pnpm smoke:chat`, gemma4:e4b on an Apple-silicon MacBook Air with 16 GB, 2026-12-25): the answerable sample question got a cited answer in 14.8 s with no invented citations, and the off-topic question was correctly marked "not enough evidence" in 3.6 s. This is two fixed sample questions, not a quality score.
+- **Not yet measured with the local models:** search by meaning, hybrid search and answer quality. Run them on your computer with `pnpm eval:retrieval` and `pnpm eval:answers` (both free with Ollama); the numbers above will be joined by those results.
 
 ## Run Recall on your computer
 
@@ -58,7 +74,7 @@ pnpm start:local
 
 It checks Docker, Ollama and both models, and if anything is missing it says exactly what to run. Then it starts MongoDB and Redis, creates the database indexes, and runs the API, the worker and the web app together. Open http://localhost:5173 and create your account. Ctrl+C stops Recall, and `docker compose stop` also stops the databases.
 
-**What to expect:** on a computer without a graphics chip, an answer can take a minute or more, and saving a long PDF takes a while to index. With a graphics chip, or for better answers, set `CHAT_MODEL=qwen3.5:9b` in `.env` and run `ollama pull qwen3.5:9b`.
+**What to expect:** on an Apple-silicon Mac with 16 GB, a sample answer took about 15 seconds. On a computer without a graphics chip, an answer can take a minute or more, and saving a long PDF takes a while to index. With a graphics chip, or for better answers, set `CHAT_MODEL=qwen3.5:9b` in `.env` and run `ollama pull qwen3.5:9b`.
 
 ## Development setup
 
@@ -104,7 +120,7 @@ Auth endpoints (`/api/auth/signup`, `/login`, `/logout`, `/me`) use an HTTP-only
 pnpm dev:worker     # consumes the ingestion queue (separate process from the API)
 ```
 
-In Week 2 the worker only records that an item is waiting for extraction (decision D15). Real processing arrives in Week 3.
+The worker extracts, chunks, indexes and embeds each saved item. Run it alongside the API (`pnpm start:local` does both).
 
 ### Run the web app
 
@@ -137,8 +153,32 @@ CI (`.github/workflows/ci.yml`) runs the same four commands plus `pnpm build` on
 ## Repository layout
 
 ```text
-apps/web          React SPA: auth screens, protected routes, app shell
-apps/server       Express API (src/api.ts) and BullMQ worker (src/worker.ts)
+apps/web          React app: library, search, Ask, collections, auth
+apps/server       Express API (src/api.ts), BullMQ worker (src/worker.ts), scripts (src/scripts)
 packages/shared   Zod schemas, types and error codes shared by web and server
-docs/             Specifications, plan, decisions and progress log
+eval/             Evaluation corpus and labelled questions
+docs/             Specifications, weekly plans, decisions and progress log
 ```
+
+## Useful commands
+
+| Command                                    | What it does                                                  |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `pnpm start:local`                         | Checks the setup and runs everything locally                  |
+| `pnpm smoke:embeddings`, `pnpm smoke:chat` | Checks the embedding and answer models with fixed sample text |
+| `pnpm eval:retrieval`                      | Measures search quality on the evaluation set                 |
+| `pnpm eval:answers`                        | Measures answers and citations (free with local models)       |
+| `pnpm calibrate:semantic`                  | Suggests a minimum similarity score for search by meaning     |
+| `pnpm db:indexes`                          | Creates the database and vector indexes (safe to repeat)      |
+
+## Documentation
+
+- [Product specification](docs/PRODUCT_SPEC.md) and [six-week roadmap](docs/ROADMAP.md)
+- [Architecture](docs/ARCHITECTURE.md), [database design](docs/DATABASE.md), [API](docs/API_SPEC.md), [AI and search](docs/AI_SEARCH.md)
+- Weekly plans: [1](docs/PHASE1_PLAN.md), [2](docs/PHASE2_PLAN.md), [3](docs/PHASE3_PLAN.md), [4](docs/PHASE4_PLAN.md), [5](docs/PHASE5_PLAN.md), [6](docs/PHASE6_PLAN.md)
+- [Decision log](docs/DECISIONS.md), including where the build differs from the original specification and why
+- [Progress log](docs/PROGRESS.md)
+
+## Licence notes
+
+The evaluation corpus in `eval/corpus/` is adapted from MDN Web Docs under CC BY-SA 2.5 (see its `ATTRIBUTION.md`).
