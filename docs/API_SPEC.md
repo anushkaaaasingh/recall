@@ -205,6 +205,8 @@ The example values are illustrative, not benchmark results. Validate and cap `to
 
 **`GET /documents/:id/chunks/:chunkId`** → `{ chunk: { id, documentId, chunkIndex, text, pageStart?, pageEnd? } }` gives the passage a result points to. Only a live chunk of the user's own document is returned. Anything else gets the same `404`.
 
+**`GET /documents/:id/file`** → the original PDF bytes (`Content-Type: application/pdf`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`). It isn't a JSON envelope. Only the owner of a PDF item gets it. Another user's item, a note or a link gets the same `404`. The Ask and search screens link to it as `…/file#page=N`, so formulas and tables that text extraction garbles can be read in the original. The app-wide CSP is removed on this response, because a sandbox or `object-src` rule can stop the browser's PDF viewer from showing the file.
+
 Optional:
 
 - `GET /search/history`

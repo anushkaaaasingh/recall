@@ -10,6 +10,7 @@ import {
   type DocumentSummary,
   type Paginated,
 } from "@recall/shared";
+import { pipeline } from "node:stream/promises";
 import { Router, type Request } from "express";
 import type { Redis } from "ioredis";
 import { trusted, type QueryFilter, type UpdateQuery } from "mongoose";
@@ -20,7 +21,7 @@ import { createRateLimiter } from "../../middleware/rateLimit";
 import { getAuth, requireAuth } from "../../middleware/requireAuth";
 import type { EnqueueIngestion } from "../../queue/ingestion";
 import type { EnqueueStorageCleanup } from "../../queue/storageCleanup";
-import type { StorageProvider } from "../../storage";
+import { StorageNotFoundError, type StorageProvider } from "../../storage";
 import { ChunkModel } from "../chunks/chunk.model";
 import { applyCorpusDelta } from "../chunks/corpusStats";
 import {
@@ -247,6 +248,40 @@ export function documentsRouter(env: DocumentsEnv, deps: DocumentsDeps, redis?: 
       ? await enqueueOrMarkFailed(updated, deps.enqueue, req.log)
       : updated;
     sendSuccess(res, { document: toDocumentDetail(result) });
+  });
+
+  // The original PDF, for reading formulas, tables and figures that text extraction loses.
+  // Owner only (anything else is the same 404). Always sent as application/pdf with nosniff
+  // (uploads were signature-checked as PDFs), so a browser shows it in its PDF viewer and never
+  // as a page in Recall's origin. The app-wide CSP is dropped here: a sandbox or
+  // object-src rule can stop the built-in PDF viewer from showing the file.
+  router.get("/:id/file", async (req, res) => {
+    const { userId } = getAuth(req);
+    const doc = await findOwnedDocument(userId, req.params.id);
+    const missing = () => new AppError(404, "NOT_FOUND", "This item has no original file.");
+    if (doc.type !== "pdf" || !doc.storageKey) throw missing();
+    // Defence in depth: the key must sit under this user's own prefix.
+    if (!doc.storageKey.startsWith(`users/${userId}/`)) throw missing();
+    let stream;
+    try {
+      stream = await deps.storage.getStream(doc.storageKey);
+    } catch (err) {
+      if (err instanceof StorageNotFoundError) throw missing();
+      throw err;
+    }
+    const safeName =
+      doc.title
+        .replace(/[^\w .()-]+/g, "_")
+        .slice(0, 100)
+        .trim() || "document";
+    res.status(200);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${safeName}.pdf"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.removeHeader("Content-Security-Policy");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (doc.sizeBytes != null) res.setHeader("Content-Length", String(doc.sizeBytes));
+    await pipeline(stream, res);
   });
 
   // The passage a search result points to (Task 4.5). Live chunks of the user's own document

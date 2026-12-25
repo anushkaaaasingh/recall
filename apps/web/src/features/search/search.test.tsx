@@ -271,6 +271,11 @@ describe("opening a result", () => {
     const passage = await screen.findByRole("region", { name: "Matched passage" });
     expect(await within(passage).findByText("The matched passage text.")).toBeInTheDocument();
     expect(within(passage).getByText("Page 3 · Passage 3")).toBeInTheDocument();
+    const original = within(passage).getByRole("link", {
+      name: /Open the original PDF\s*at page 3/,
+    });
+    expect(original).toHaveAttribute("href", `/api/documents/${DOC}/file#page=3`);
+    expect(original).toHaveAttribute("rel", "noopener noreferrer");
     await waitFor(() => {
       expect(passage).toHaveFocus();
     });

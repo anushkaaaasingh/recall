@@ -10,7 +10,19 @@ import { usePassage } from "./searchApi";
  * It is moved into view and focused once loaded, so keyboard and screen reader
  * users land on it too.
  */
-export function MatchedPassage({ documentId, chunkId }: { documentId: string; chunkId: string }) {
+/** The item's original PDF, opened at a page by the browser's PDF viewer (`#page=`). */
+export const originalFileUrl = (documentId: string, page?: number) =>
+  `/api/documents/${documentId}/file${page ? `#page=${String(page)}` : ""}`;
+
+export function MatchedPassage({
+  documentId,
+  chunkId,
+  isPdf = false,
+}: {
+  documentId: string;
+  chunkId: string;
+  isPdf?: boolean;
+}) {
   const passage = usePassage(documentId, chunkId);
   const ref = useRef<HTMLElement>(null);
   const loaded = passage.isSuccess;
@@ -62,6 +74,21 @@ export function MatchedPassage({ documentId, chunkId }: { documentId: string; ch
           <blockquote className="whitespace-pre-wrap break-words border-l-4 border-border pl-4 text-sm leading-relaxed text-ink">
             {passage.data.text}
           </blockquote>
+          {isPdf ? (
+            <p className="text-sm text-ink-muted">
+              This is the text taken from the PDF, so formulas, symbols and tables may be garbled.{" "}
+              <a
+                href={originalFileUrl(documentId, passage.data.pageStart)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-accent underline-offset-2 hover:underline"
+              >
+                Open the original PDF
+                {passage.data.pageStart ? ` at page ${String(passage.data.pageStart)}` : ""}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          ) : null}
         </>
       )}
     </section>
