@@ -386,3 +386,11 @@ The user replied "ok" right after being asked to approve or change the Week 4 pl
 - **Added "Doc hit@10"** beside the planned metrics. The first run showed that keyword search finds a labelled document for all 32 answerable questions, while Recall@10 is 0.781. Without it, "right document, wrong passage" and "missed entirely" look the same.
 - **Results aren't committed.** `eval/results/` is git-ignored. Numbers that matter are copied into the docs with their date, corpus, model and sample size.
 - **No calibration from test embeddings.** The test provider hashes words, so its scores say nothing about a model's; the report suggests a `SEMANTIC_MIN_SCORE` only with a real provider.
+
+## 2026-12-25 — Task 6.3 answer evaluation
+
+- **The ask logic moved into `ai/answer.ts` (`answerQuestion`).** The route keeps ownership checks, the message cap, persistence and logging; retrieval, the model call and citation validation are shared with the evaluation, so it measures exactly what users get. Behaviour is unchanged (the 12 ask API tests pass unmodified). The failure log line no longer carries the source count, because the context isn't available after a failed call.
+- **Cost confirmation (D39):** the script builds every real prompt first and shows estimated input tokens and a cost range. The low end assumes 1,000 output tokens per answer, the high end the `CHAT_MAX_OUTPUT_TOKENS` cap, because thinking length varies. Without a terminal it cancels rather than spending; `--yes` skips the question.
+- **Prices live in `eval/pricing.ts`** with their source and date. An unknown model's cost is reported as unknown rather than guessed. A failed call makes the total unknown, because it may have been billed without usage being reported.
+- **Citation precision is a lower bound.** It is measured against anchor labels, which mark one passage per fact.
+- **Only the dry run has been run here.** There is no Anthropic key in this environment, so the first real numbers come from a run on your machine.
