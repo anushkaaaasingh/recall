@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Using promises</title></head><body>
+<nav>MDN Web Docs › Reference</nav><article>
+<h1>Using promises</h1>
+<h2>Web/JavaScript/Guide/Using_classes</h2>
+<p>A Promise is an object representing the eventual completion or failure of an asynchronous operation. Since most people are consumers of already-created promises, this guide will explain consumption of returned promises before explaining how to create them.</p>
+<p>Essentially, a promise is a returned object to which you attach callbacks, instead of passing callbacks into a function. Imagine a function, createAudioFileAsync(), which asynchronously generates a sound file given a configuration record and two callback functions: one called if the audio file is successfully created, and the other called if an error occurs.</p>
+<h2>Here&#x27;s some code that uses createAudioFileAsync():</h2>
+<p>If createAudioFileAsync() were rewritten to return a promise, you would attach your callbacks to it instead:</p>
+<p>This convention has several advantages. We will explore each one.</p>
+<h2>Chaining</h2>
+<p>A common need is to execute two or more asynchronous operations back to back, where each subsequent operation starts when the previous operation succeeds, with the result from the previous step. In the old days, doing several asynchronous operations in a row would lead to the classic callback hell:</p>
+<p>With promises, we accomplish this by creating a promise chain. The API design of promises makes this great, because callbacks are attached to the returned promise object, instead of being passed into a function.</p>
+<p>Here&#x27;s the magic: the then() function returns a new promise, different from the original:</p>
+<p>This second promise (promise2) represents the completion not just of doSomething(), but also of the successCallback or failureCallback you passed in — which can be other asynchronous functions returning a promise. When that&#x27;s the case, any callbacks added to promise2 get queued behind the promise returned by either successCallback or failureCallback.</p>
+<p>If you want a working example to play with, you can use the following template to create any function returning a promise:</p>
+<p>The implementation is discussed in the Creating a Promise around an old callback API section below.</p>
+<p>With this pattern, you can create longer chains of processing, where each promise represents the completion of one asynchronous step in the chain. In addition, the arguments to then are optional, and catch(failureCallback) is short for then(null, failureCallback) — so if your error handling code is the same for all steps, you can attach it to the end of the chain:</p>
+<h2>You might see this expressed with arrow functions instead:</h2>
+<p>Arrow function expressions can have an implicit return; so, () =&gt; x is short for () =&gt; { return x; }.</p>
+<p>doSomethingElse and doThirdThing can return any value — if they return promises, that promise is first waited until it settles, and the next callback receives the fulfillment value, not the promise itself. It is important to always return promises from then callbacks, even if the promise always resolves to undefined. If the previous handler started a promise but did not return it, there&#x27;s no way to track its settlement anymore, and the promise is said to be &quot;floating&quot;.</p>
+<p>By returning the result of the fetch call (which is a promise), we can both track its completion and receive its value when it completes.</p>
+<p>Floating promises could be worse if you have race conditions — if the promise from the last handler is not returned, the next then handler will be called early, and any value it reads may be incomplete.</p>
+<p>Therefore, as a rule of thumb, whenever your operation encounters a promise, return it and defer its handling to the next then handler.</p>
+<p>Even better, you can flatten the nested chain into a single chain, which is simpler and makes error handling easier. The details are discussed in the Nesting section below.</p>
+<p>Using async/await can help you write code that&#x27;s more intuitive and resembles synchronous code. Below is the same example using async/await:</p>
+<p>Note how the code looks exactly like synchronous code, except for the await keywords in front of promises. One of the only tradeoffs is that it may be easy to forget the await keyword, which can only be fixed when there&#x27;s a type mismatch (e.g., trying to use a promise as a value).</p>
+<p>async/await builds on promises — for example, doSomething() is the same function as before, so there&#x27;s minimal refactoring needed to change from promises to async/await. You can read more about the async/await syntax in the async functions and await references.</p>
+<p>async/await has the same concurrency semantics as normal promise chains. await within one async function does not stop the entire program, only the parts that depend on its value, so other async jobs can still run while the await is pending.</p>
+<h2>Error handling</h2>
+<p>You might recall seeing failureCallback three times in the pyramid of doom earlier, compared to only once at the end of the promise chain:</p>
+<p>If there&#x27;s an exception, the browser will look down the chain for .catch() handlers or onRejected. This is very much modeled after how synchronous code works:</p>
+<h2>This symmetry with asynchronous code culminates in the async/await syntax:</h2>
+<p>Promises solve a fundamental flaw with the callback pyramid of doom, by catching all errors, even thrown exceptions and programming errors. This is essential for functional composition of asynchronous operations. All errors are now handled by the catch() method at the end of the chain, and you should almost never need to use try/catch without using async/await.</p>
+<h2>Nesting</h2>
+<p>In the examples above involving listOfIngredients, the first one has one promise chain nested in the return value of another then() handler, while the second one uses an entirely flat chain. Simple promise chains are best kept flat without nesting, as nesting can be a result of careless composition.</p>
+<p>Nesting is a control structure to limit the scope of catch statements. Specifically, a nested catch only catches failures in its scope and below, not errors higher up in the chain outside the nested scope. When used correctly, this gives greater precision in error recovery:</p>
+<p>Note that the optional steps here are nested — with the nesting caused not by the indentation, but by the placement of the outer ( and ) parentheses around the steps.</p>
+<p>The inner error-silencing catch handler only catches failures from doSomethingOptional() and doSomethingExtraNice(), after which the code resumes with moreCriticalStuff(). Importantly, if doSomethingCritical() fails, its error is caught by the final (outer) catch only, and does not get swallowed by the inner catch handler.</p>
+<h2>In async/await, this code looks like:</h2>
+<p>If you don&#x27;t have sophisticated error handling, you very likely don&#x27;t need nested then handlers. Instead, use a flat chain and put the error handling logic at the end.</p>
+<h2>Chaining after a catch</h2>
+<p>It&#x27;s possible to chain after a failure, i.e., a catch, which is useful to accomplish new actions even after an action failed in the chain. Read the following example:</p>
+<h2>This will output the following text:</h2>
+<p>The text &quot;Do this&quot; is not displayed because the &quot;Something failed&quot; error caused a rejection.</p>
+<h2>In async/await, this code looks like:</h2>
+<h2>Promise rejection events</h2>
+<p>If a promise rejection event is not handled by any handler, it bubbles to the top of the call stack, and the host needs to surface it. On the web, whenever a promise is rejected, one of two events is sent to the global scope (generally, this is either the window or, if being used in a web worker, it&#x27;s the Worker or other worker-based interface). The two events are:</p>
+<ul><li>unhandledrejection</li><li>: Sent when a promise is rejected but there is no rejection handler available.</li><li>rejectionhandled</li><li>: Sent when a handler is attached to a rejected promise that has already caused an unhandledrejection event.</li></ul>
+<p>In both cases, the event (of type PromiseRejectionEvent) has as members a promise property indicating the promise that was rejected, and a reason property that provides the reason given for the promise to be rejected.</p>
+<p>These make it possible to offer fallback error handling for promises, as well as to help debug issues with your promise management. These handlers are global per context, so all errors will go to the same event handlers, regardless of source.</p>
+<p>In Node.js, handling promise rejection is slightly different. You capture unhandled rejections by adding a handler for the Node.js unhandledRejection event (notice the difference in capitalization of the name), like this:</p>
+<p>For Node.js, to prevent the error from being logged to the console (the default action that would otherwise occur), adding that process.on() listener is all that&#x27;s necessary; there&#x27;s no need for an equivalent of the browser runtime&#x27;s preventDefault() method.</p>
+<p>However, if you add that process.on listener but don&#x27;t also have code within it to handle rejected promises, they will just be dropped on the floor and silently ignored. So ideally, you should add code within that listener to examine each rejected promise and make sure it was not caused by an actual code bug.</p>
+<h2>Composition</h2>
+<p>There are four composition tools for running asynchronous operations concurrently: Promise.all(), Promise.allSettled(), Promise.any(), and Promise.race().</p>
+<p>We can start operations at the same time and wait for them all to finish like this:</p>
+<p>If one of the promises in the array rejects, Promise.all() immediately rejects the returned promise. The other operations continue to run, but their outcomes are not available via the return value of Promise.all(). This may cause unexpected state or behavior. Promise.allSettled() is another composition tool that ensures all operations are complete before resolving.</p>
+<p>These methods all run promises concurrently — a sequence of promises are started simultaneously and do not wait for each other. Sequential composition is possible using some clever JavaScript:</p>
+<p>In this example, we reduce an array of asynchronous functions down to a promise chain. The code above is equivalent to:</p>
+<p>This can be made into a reusable compose function, which is common in functional programming:</p>
+<p>The composeAsync() function accepts any number of functions as arguments and returns a new function that accepts an initial value to be passed through the composition pipeline:</p>
+<h2>Sequential composition can also be done more succinctly with async/await:</h2>
+<p>However, before you compose promises sequentially, consider if it&#x27;s really necessary — it&#x27;s always better to run promises concurrently so that they don&#x27;t unnecessarily block each other unless one promise&#x27;s execution depends on another&#x27;s result.</p>
+<h2>Cancellation</h2>
+<p>Promise itself has no first-class protocol for cancellation, but you may be able to directly cancel the underlying asynchronous operation, typically using AbortController.</p>
+<h2>Creating a Promise around an old callback API</h2>
+<p>A Promise can be created from scratch using its constructor. This should be needed only to wrap old APIs.</p>
+<p>In an ideal world, all asynchronous functions would already return promises. Unfortunately, some APIs still expect success and/or failure callbacks to be passed in the old way. The most obvious example is the Window.setTimeout function:</p>
+<p>Mixing old-style callbacks and promises is problematic. If saySomething() fails or contains a programming error, nothing catches it. This is intrinsic to the design of setTimeout().</p>
+<p>Luckily we can wrap setTimeout() in a promise. The best practice is to wrap the callback-accepting functions at the lowest possible level, and then never call them directly again:</p>
+<p>The promise constructor takes an executor function that lets us resolve or reject a promise manually. Since setTimeout() doesn&#x27;t really fail, we left out reject in this case. For more information on how the executor function works, see the Promise() reference.</p>
+<h2>Timing</h2>
+<p>Lastly, we will look into the more technical details, about when the registered callbacks get called.</p>
+<h2>Guarantees</h2>
+<p>In the callback-based API, when and how the callback gets called depends on the API implementor. For example, the callback may be called synchronously or asynchronously:</p>
+<p>The above design is strongly discouraged because it leads to the so-called &quot;state of Zalgo&quot;. In the context of designing asynchronous APIs, this means a callback is called synchronously in some cases but asynchronously in other cases, creating ambiguity for the caller. For further background, see the article Designing APIs for Asynchrony, where the term was first formally presented. This API design makes side effects hard to analyze:</p>
+<p>On the other hand, promises are a form of inversion of control — the API implementor does not control when the callback gets called. Instead, the job of maintaining the callback queue and deciding when to call the callbacks is delegated to the promise implementation, and both the API user and API developer automatically get strong semantic guarantees, including:</p>
+<ul><li>Callbacks added with then() will never be invoked before the completion of the current run of the JavaScript event loop.</li><li>These callbacks will be invoked even if they were added after the success or failure of the asynchronous operation that the promise represents.</li><li>Multiple callbacks may be added by calling then() several times. They will be invoked one after another, in the order in which they were inserted.</li></ul>
+<p>To avoid surprises, functions passed to then() will never be called synchronously, even with an already-resolved promise:</p>
+<p>Instead of running immediately, the passed-in function is put on a microtask queue, which means it runs later (only after the function which created it exits, and when the JavaScript execution stack is empty), just before control is returned to the event loop; i.e., pretty soon:</p>
+<h2>Task queues vs. microtasks</h2>
+<p>Promise callbacks are handled as a microtask whereas Window.setTimeout callbacks are handled as task queues.</p>
+<h2>The code above will output:</h2>
+<p>For more details, refer to Tasks vs. microtasks.</p>
+<h2>When promises and tasks collide</h2>
+<p>If you run into situations in which you have promises and tasks (such as events or callbacks) which are firing in unpredictable orders, it&#x27;s possible you may benefit from using a microtask to check status or balance out your promises when promises are created conditionally.</p>
+<p>If you think microtasks may help solve this problem, see the microtask guide to learn more about how to use Window.queueMicrotask() to enqueue a function as a microtask.</p>
+</article><footer>Content from MDN Web Docs, CC BY-SA 2.5.</footer></body></html>

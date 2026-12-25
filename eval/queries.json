@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "notes": "Relevant passages are identified by an exact anchor phrase from the document, so labels survive re-chunking. Questions with no relevant passages have no answer in the corpus.",
+  "queries": [
+    {
+      "id": "q01",
+      "question": "How do I make sure a cached response is always checked with the server before it is reused?",
+      "relevant": [{ "doc": "caching", "anchor": "use the no-cache directive to force validation" }]
+    },
+    {
+      "id": "q02",
+      "question": "What happens when a response has no max-age or Expires header?",
+      "relevant": [{ "doc": "caching", "anchor": "This is called heuristic caching" }]
+    },
+    {
+      "id": "q03",
+      "question": "How can a cache store separate versions of a page for different languages?",
+      "relevant": [
+        { "doc": "caching", "anchor": "adding Accept-Language to the value of the Vary header" }
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "What is the difference between a private cache and a shared cache?",
+      "relevant": [
+        { "doc": "caching", "anchor": "A private cache is a cache tied to a specific client" }
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "What is the recommended way to restrict which scripts a page can load with a content security policy?",
+      "relevant": [{ "doc": "csp", "anchor": "A nonce is the recommended approach" }]
+    },
+    {
+      "id": "q06",
+      "question": "Why should I avoid unsafe-inline in my CSP?",
+      "relevant": [
+        { "doc": "csp", "anchor": "because it defeats much of the purpose of having a CSP" }
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "Why does the browser send an extra OPTIONS request before some cross-origin requests?",
+      "relevant": [{ "doc": "cors", "anchor": "make a \"preflight\" request to the server" }]
+    },
+    {
+      "id": "q08",
+      "question": "How long can the browser cache the result of a CORS preflight?",
+      "relevant": [{ "doc": "cors", "anchor": "Access-Control-Max-Age gives the value in seconds" }]
+    },
+    {
+      "id": "q09",
+      "question": "Are cookies sent with cross-origin fetch calls by default?",
+      "relevant": [
+        { "doc": "cors", "anchor": "browsers will not send credentials" },
+        { "doc": "using-fetch", "anchor": "credentials are only included in same-origin requests" }
+      ]
+    },
+    {
+      "id": "q10",
+      "question": "How do I stop JavaScript from reading a session cookie?",
+      "relevant": [{ "doc": "cookies", "anchor": "specifying the HttpOnly attribute" }]
+    },
+    {
+      "id": "q11",
+      "question": "What rules apply to cookies whose names start with __Host-?",
+      "relevant": [
+        {
+          "doc": "cookies",
+          "anchor": "Cookies with names starting with __Host- must be set with the Secure attribute"
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "How does the SameSite cookie attribute help against cross-site request forgery?",
+      "relevant": [
+        { "doc": "cookies", "anchor": "some protection against cross-site request forgery" },
+        {
+          "doc": "csrf",
+          "anchor": "The SameSite cookie attribute provides some protection against CSRF attacks"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "question": "What makes a page vulnerable to cross-site scripting?",
+      "relevant": [
+        { "doc": "xss", "anchor": "without ensuring that it won't be executable as JavaScript" }
+      ]
+    },
+    {
+      "id": "q14",
+      "question": "Does fetch reject the promise when the server returns a 404?",
+      "relevant": [
+        {
+          "doc": "using-fetch",
+          "anchor": "but not if the server responds with an error status like 404"
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "How can I cancel a fetch request that is taking too long?",
+      "relevant": [
+        {
+          "doc": "using-fetch",
+          "anchor": "To make a request cancelable, create an AbortController"
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "What happens to Promise.all when one of the promises fails?",
+      "relevant": [
+        {
+          "doc": "using-promises",
+          "anchor": "Promise.all() immediately rejects the returned promise"
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "question": "Which redirect status keeps the request method and body unchanged for a permanent move?",
+      "relevant": [{ "doc": "redirections", "anchor": "308 was created to remove the ambiguity" }]
+    },
+    {
+      "id": "q18",
+      "question": "When should a server answer with 303 See Other?",
+      "relevant": [
+        { "doc": "redirections", "anchor": "the server can send back a 303 (See Other) response" }
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "Is HTTP Basic authentication encrypted?",
+      "relevant": [
+        { "doc": "authentication", "anchor": "sends the credentials encoded but not encrypted" }
+      ]
+    },
+    {
+      "id": "q20",
+      "question": "How does a server tell the client which authentication method to use?",
+      "relevant": [
+        {
+          "doc": "authentication",
+          "anchor": "WWW-Authenticate response header containing at least one challenge"
+        }
+      ]
+    },
+    {
+      "id": "q21",
+      "question": "How do the browser and server agree on a compression algorithm for the response body?",
+      "relevant": [
+        { "doc": "compression", "anchor": "The browser sends an Accept-Encoding header" }
+      ]
+    },
+    {
+      "id": "q22",
+      "question": "Which header tells the server the user's preferred language?",
+      "relevant": [
+        {
+          "doc": "content-negotiation",
+          "anchor": "The Accept-Language header is used to indicate the language preference"
+        }
+      ]
+    },
+    {
+      "id": "q23",
+      "question": "What does the server send back when a conditionally requested resource hasn't changed?",
+      "relevant": [
+        {
+          "doc": "conditional-requests",
+          "anchor": "the server sends back a 304 Not Modified response"
+        }
+      ]
+    },
+    {
+      "id": "q24",
+      "question": "How can conditional requests prevent lost updates when two people edit the same document?",
+      "relevant": [{ "doc": "conditional-requests", "anchor": "preventing lost updates" }]
+    },
+    {
+      "id": "q25",
+      "question": "How can a client tell whether a server supports partial downloads?",
+      "relevant": [
+        {
+          "doc": "range-requests",
+          "anchor": "includes the Accept-Ranges header with any value other than none"
+        }
+      ]
+    },
+    {
+      "id": "q26",
+      "question": "What transport protocol does HTTP/3 use instead of TCP?",
+      "relevant": [{ "doc": "evolution-of-http", "anchor": "uses QUIC instead of TCP" }]
+    },
+    {
+      "id": "q27",
+      "question": "What is HTTP pipelining?",
+      "relevant": [
+        {
+          "doc": "connection-management-in-http-1-x",
+          "anchor": "sending several successive requests without even waiting for an answer"
+        }
+      ]
+    },
+    {
+      "id": "q28",
+      "question": "Which header replaces X-Frame-Options for protecting a page from being framed?",
+      "relevant": [
+        {
+          "doc": "clickjacking",
+          "anchor": "The frame-ancestors directive is a replacement for X-Frame-Options"
+        }
+      ]
+    },
+    {
+      "id": "q29",
+      "question": "How long does data stored in sessionStorage last?",
+      "relevant": [
+        {
+          "doc": "using-the-web-storage-api",
+          "anchor": "available for the duration of the page session"
+        }
+      ]
+    },
+    {
+      "id": "q30",
+      "question": "Do service workers work on plain HTTP sites?",
+      "relevant": [
+        {
+          "doc": "using-service-workers",
+          "anchor": "Service workers are restricted to running across HTTPS"
+        }
+      ]
+    },
+    {
+      "id": "q31",
+      "question": "Which queue runs first in the event loop, tasks or microtasks?",
+      "relevant": [{ "doc": "execution-model", "anchor": "the microtask queue is drained first" }]
+    },
+    {
+      "id": "q32",
+      "question": "Is HTTP stateful, and how do websites keep users logged in?",
+      "relevant": [
+        {
+          "doc": "overview",
+          "anchor": "there is no link between two requests being successively carried out"
+        }
+      ]
+    },
+    {
+      "id": "u01",
+      "question": "How do I use PKCE in an OAuth 2 authorization code flow?",
+      "relevant": []
+    },
+    {
+      "id": "u02",
+      "question": "How does Kubernetes decide which node a pod is scheduled on?",
+      "relevant": []
+    },
+    {
+      "id": "u03",
+      "question": "What does stale-while-revalidate do in Cache-Control?",
+      "relevant": []
+    },
+    {
+      "id": "u04",
+      "question": "How do I define columns with CSS grid-template-columns?",
+      "relevant": []
+    },
+    {
+      "id": "u05",
+      "question": "How does the BBR congestion control algorithm work?",
+      "relevant": []
+    },
+    { "id": "u06", "question": "What is the global interpreter lock in Python?", "relevant": [] },
+    {
+      "id": "u07",
+      "question": "How do I write a GraphQL resolver for a nested field?",
+      "relevant": []
+    },
+    { "id": "u08", "question": "How does DNSSEC sign DNS records?", "relevant": [] }
+  ]
+}
