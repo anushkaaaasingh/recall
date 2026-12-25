@@ -1,0 +1,195 @@
+{
+  "commit": "b7f0930346223bb7a1b2e425e7dfdc8be3a4af5d",
+  "license": "CC-BY-SA-2.5",
+  "documents": [
+    {
+      "id": "caching",
+      "type": "pdf",
+      "title": "HTTP caching",
+      "file": "caching.pdf",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/caching"
+    },
+    {
+      "id": "csp",
+      "type": "pdf",
+      "title": "Content Security Policy (CSP)",
+      "file": "csp.pdf",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/csp"
+    },
+    {
+      "id": "cors",
+      "type": "url",
+      "title": "Cross-Origin Resource Sharing (CORS)",
+      "file": "cors.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/cors"
+    },
+    {
+      "id": "cookies",
+      "type": "url",
+      "title": "Using HTTP cookies",
+      "file": "cookies.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/cookies"
+    },
+    {
+      "id": "xss",
+      "type": "url",
+      "title": "Cross-site scripting (XSS)",
+      "file": "xss.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/security/attacks/xss"
+    },
+    {
+      "id": "csrf",
+      "type": "url",
+      "title": "Cross-site request forgery (CSRF)",
+      "file": "csrf.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/security/attacks/csrf"
+    },
+    {
+      "id": "using-fetch",
+      "type": "url",
+      "title": "Using the Fetch API",
+      "file": "using-fetch.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/api/fetch_api/using_fetch"
+    },
+    {
+      "id": "using-promises",
+      "type": "url",
+      "title": "Using promises",
+      "file": "using-promises.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/javascript/guide/using_promises"
+    },
+    {
+      "id": "redirections",
+      "type": "url",
+      "title": "Redirections in HTTP",
+      "file": "redirections.html",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/redirections"
+    },
+    {
+      "id": "authentication",
+      "type": "note",
+      "title": "HTTP authentication",
+      "file": "authentication.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/authentication"
+    },
+    {
+      "id": "compression",
+      "type": "note",
+      "title": "Compression in HTTP",
+      "file": "compression.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/compression"
+    },
+    {
+      "id": "content-negotiation",
+      "type": "note",
+      "title": "Content negotiation",
+      "file": "content-negotiation.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/content_negotiation"
+    },
+    {
+      "id": "conditional-requests",
+      "type": "note",
+      "title": "HTTP conditional requests",
+      "file": "conditional-requests.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/conditional_requests"
+    },
+    {
+      "id": "range-requests",
+      "type": "note",
+      "title": "HTTP range requests",
+      "file": "range-requests.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/range_requests"
+    },
+    {
+      "id": "overview",
+      "type": "note",
+      "title": "Overview of HTTP",
+      "file": "overview.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/overview"
+    },
+    {
+      "id": "session",
+      "type": "note",
+      "title": "A typical HTTP session",
+      "file": "session.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/session"
+    },
+    {
+      "id": "messages",
+      "type": "note",
+      "title": "HTTP messages",
+      "file": "messages.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/messages"
+    },
+    {
+      "id": "evolution-of-http",
+      "type": "note",
+      "title": "Evolution of HTTP",
+      "file": "evolution-of-http.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/evolution_of_http"
+    },
+    {
+      "id": "connection-management-in-http-1-x",
+      "type": "note",
+      "title": "Connection management in HTTP/1.x",
+      "file": "connection-management-in-http-1-x.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/connection_management_in_http_1.x"
+    },
+    {
+      "id": "clickjacking",
+      "type": "note",
+      "title": "Clickjacking",
+      "file": "clickjacking.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/security/attacks/clickjacking"
+    },
+    {
+      "id": "same-origin-policy",
+      "type": "note",
+      "title": "Same-origin policy",
+      "file": "same-origin-policy.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/security/defenses/same-origin_policy"
+    },
+    {
+      "id": "using-the-web-storage-api",
+      "type": "note",
+      "title": "Using the Web Storage API",
+      "file": "using-the-web-storage-api.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/api/web_storage_api/using_the_web_storage_api"
+    },
+    {
+      "id": "using-service-workers",
+      "type": "note",
+      "title": "Using Service Workers",
+      "file": "using-service-workers.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/api/service_worker_api/using_service_workers"
+    },
+    {
+      "id": "writing-websocket-client-applications",
+      "type": "note",
+      "title": "Writing WebSocket client applications",
+      "file": "writing-websocket-client-applications.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/api/websockets_api/writing_websocket_client_applications"
+    },
+    {
+      "id": "execution-model",
+      "type": "note",
+      "title": "JavaScript execution model",
+      "file": "execution-model.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/javascript/reference/execution_model"
+    },
+    {
+      "id": "permissions-policy",
+      "type": "note",
+      "title": "Permissions Policy",
+      "file": "permissions-policy.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/permissions_policy"
+    },
+    {
+      "id": "mime-types",
+      "type": "note",
+      "title": "Media types (MIME types)",
+      "file": "mime-types.txt",
+      "source": "https://developer.mozilla.org/en-US/docs/web/http/guides/mime_types"
+    }
+  ]
+}
