@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Week 5 (grounded answers) complete, checkpoint in review. Week 6 plan proposed (D37–D42), waiting for approval. Weeks 1–4 and Tasks 5.1–5.4 are merged (PRs #1–#34)
+- **Current phase:** Week 6 (evaluation, polish, launch), plan approved 2026-12-25 (D37–D42). Weeks 1–4 and Tasks 5.1–5.4 are merged (PRs #1–#34); 5.5 and 5.6 are in review
 - **Last updated:** 2026-12-25
 - **Local run status:** Verified from a fresh clone at `ec41980`: install, all checks, 681 tests, builds, and browser runs of the Week 4 and Week 5 exit criteria (32/32 checks)
 - **Deployment status:** Not deployed
@@ -27,6 +27,45 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-25 — Task 6.1: evaluation set
+
+**Goal:** a labelled evaluation set that uses all three item types (PHASE6_PLAN Task 6.1, D38).
+
+**Done:**
+
+- **`eval/corpus/`:** 27 MDN Web Docs pages (CC BY-SA 2.5, pinned commit) on HTTP, web security and browser APIs: 18 notes, 7 HTML pages and 2 PDFs (11 pages each). It also has `manifest.json` and `ATTRIBUTION.md`.
+- **`eval/queries.json`:** 32 answerable questions with anchor-phrase labels (two have relevant passages in two documents), and 8 questions the corpus doesn't answer. Each of those was checked by searching the corpus for its key term.
+- **`scripts/build-eval-corpus.py`:** a deterministic rebuild (the same PDF bytes on every run).
+- **`apps/server/src/eval/dataset.ts`:** schemas, a loader, extraction with the worker's own extractors, and anchor matching.
+- **Also:** `eval/README.md`, and `.prettierignore` now skips the corpus.
+
+**Tests:** `test/eval-dataset.test.ts` (5) covers ids and the question mix, attribution of every source, real extraction of all 27 documents, every anchor exactly once in its document and whole in a chunk, and whitespace-insensitive matching.
+
+**Changed files:**
+
+- `eval/` (new)
+- `scripts/build-eval-corpus.py` (new)
+- `apps/server/src/eval/dataset.ts` and `apps/server/test/eval-dataset.test.ts` (new)
+- `.prettierignore`
+- docs: `PHASE6_PLAN`, `DECISIONS`, `PROGRESS`
+
+**Commands run:**
+
+```bash
+python3 -I scripts/build-eval-corpus.py /tmp/mdn-raw   # 27 documents, deterministic
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 686 passed: shared 67, web 90, server 529
+```
+
+**Known issues:**
+
+- **Rough numbers.** With 40 questions, the metrics are only rough.
+- **Same author.** The labels were written by the same assistant that built Recall (see `eval/README.md`).
+
+**Next exact task:**
+
+- **Task 6.2:** `pnpm eval:retrieval`. That covers metric functions with unit tests, ingesting the corpus into a throwaway user, running all three modes, and reporting Recall@5, Recall@10, MRR, NDCG@10 and latency.
 
 ### 2026-12-25 — Task 5.6: Week 5 checkpoint
 

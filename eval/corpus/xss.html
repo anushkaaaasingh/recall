@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cross-site scripting (XSS)</title></head><body>
+<nav>MDN Web Docs › Reference</nav><article>
+<h1>Cross-site scripting (XSS)</h1>
+<p>A cross-site scripting (XSS) attack is one in which an attacker is able to get a target site to execute malicious code as though it was part of the website.</p>
+<h2>Overview</h2>
+<p>A web browser downloads code from many different websites and runs it on the user&#x27;s computer. Some of these websites will be highly trustworthy, and the user may use them for sensitive operations, such as financial transactions or medical advice. With others, such as a casual gaming site, the user may have no such trust relationship. The foundation of the browser&#x27;s security model is that these sites should be kept separate from each other, so code from one site should not be able to access objects or credentials in another site. This is called the same-origin policy.</p>
+<p>In a successful XSS attack, the attacker is able to subvert the same-origin policy by tricking the target site into executing malicious code within its own context, as though it were same-origin. The code can then do anything that the site&#x27;s own code can do, including, for example:</p>
+<ul><li>Access and/or modify all the content of the site&#x27;s loaded pages, and any content in local storage</li><li>Make HTTP requests with the user&#x27;s credentials, enabling them to impersonate the user or access sensitive data</li></ul>
+<h2>All XSS attacks depend on a website doing two things:</h2>
+<p>1. Accepting some input that could have been crafted by an attacker 2. Including this input in a page without sanitizing it: that is, without ensuring that it won&#x27;t be executable as JavaScript.</p>
+<h2>Two XSS examples</h2>
+<p>In this section we&#x27;ll go through two example pages that are vulnerable to an XSS attack.</p>
+<h2>Code injection in the browser</h2>
+<p>In this example, suppose the website for the user&#x27;s bank is my-bank.example.com. The user is typically signed into it, and code in the website can access the user&#x27;s account details and perform transactions. The website wants to display a welcome message, personalized for the current user. It displays the welcome in a Heading_Elements element:</p>
+<p>The page expects to find the current user&#x27;s name in a URL parameter. It extracts the parameter value, and uses the value to create a personalized greeting message:</p>
+<p>Let&#x27;s say this page is served from https://my-bank.example.com/welcome. To exploit the vulnerability, an attacker sends the user a link like this:</p>
+<h2>When the user clicks the link:</h2>
+<p>1. The browser loads the page. 2. The page extracts the URL parameter named user, whose value is . 3. The page then assigns this value to the welcome element&#x27;s innerHTML property, which creates a new img element, which has a src attribute value of x. 4. Since the src value generates an error, the onerror event handler property is executed, and the attacker gets to run its code in the page.</p>
+<p>In this case the code just displays an alert, but in a real banking website, the attacker code would be able to do anything that the bank&#x27;s own front-end code could.</p>
+<h2>Code injection in the server</h2>
+<p>In this example, consider a website with a search function. The HTML for the search page might look like this:</p>
+<p>When the user enters a search term and clicks &quot;Submit&quot;, the browser makes a GET request to &quot;/results&quot;, including the search term as a URL parameter, like this:</p>
+<p>The server wants to display a list of search results, with a title indicating what the user searched for. It extracts the search term from the URL parameter. Here&#x27;s what this might look like in Express:</p>
+<h2>To exploit this vulnerability, an attacker sends the user a link like this:</h2>
+<h2>When the user clicks the link:</h2>
+<p>1. The browser sends a GET request to the server. The request&#x27;s URL parameter contains the malicious code. 2. The server extracts the URL parameter value and embeds it in the page. 3. The server returns the page to the browser, which runs it.</p>
+<h2>Anatomy of an XSS attack</h2>
+<h2>Like all XSS attacks, these two examples are possible because the website:</h2>
+<p>1. Uses input that could have been crafted by an attacker 2. Includes the input in the page without sanitizing it.</p>
+<p>Both these examples use the same vector for the malicious input: the URL parameter. However, there are other vectors that attackers can use.</p>
+<h2>For example, consider a blog with comments. In a case like this, the website:</h2>
+<p>1. Allows anyone to submit comments using a form element 2. Stores the comments in a database 3. Includes the comments in pages that the website serves to other users.</p>
+<p>If the comments are not sanitized, then they are potential vectors for XSS. This kind of attack is sometimes called stored or persistent XSS, and is particularly severe, because the infected content will be served to all users who access the page, every time they access it.</p>
+<h2>Client and server XSS</h2>
+<p>One big difference between the two examples is that the malicious code is injected in different parts of the website&#x27;s codebase, and this is a reflection of each website&#x27;s architecture.</p>
+<p>A website that uses client-side rendering, such as a single-page app, modifies pages in the browser, using web APIs such as document.createElement() to do so, either directly, or indirectly through a framework like React. It&#x27;s in the course of this process that XSS injection will happen. That&#x27;s what we see in the first example: the malicious code is injected in the browser, by a script running in the page assigning the URL parameter value to the Element.innerHTML property, which interprets its value as HTML code.</p>
+<p>A website that uses server-side rendering builds pages on the server, using a framework like Django or Express, most commonly by inserting values into page templates. XSS injection, if it happens, will happen in the server during the templating process. That&#x27;s what we see in the second example: the code is injected in the server, by the Express code inserting the URL parameter value into the document it&#x27;s returning. The XSS attack code then runs when the browser evaluates the page.</p>
+<p>In both cases, the general approach to defense is the same, and we&#x27;ll go into this in detail in the next section. However, the specific tools and APIs you&#x27;ll use will be different.</p>
+<h2>Defenses against XSS</h2>
+<p>If you need to include external input in your site&#x27;s pages, there are two main defenses against XSS:</p>
+<p>1. Use output encoding and sanitization to prevent input from becoming executable. If you&#x27;re rendering content in the browser, you can use the Trusted Types API to ensure that input is being passed through a sanitization function before being included in the page. 2. Use a Content Security Policy (CSP) to tell the browser which JavaScript or CSS resources it should be allowed to execute. This is a backup defense: if the first defense fails and executable input makes it into a page, then a properly configured CSP should prevent the browser from executing it.</p>
+<h2>Output encoding</h2>
+<p>Output encoding is the process by which characters in the input string that potentially make it dangerous are escaped, so they are treated as text instead of being treated as part of a language like HTML.</p>
+<p>This is the appropriate choice when you want to treat input as text, for example, because your website uses templates that interpolate input into content, as in this Django template excerpt:</p>
+<p>Most modern templating engines automatically perform output encoding. For example, Django&#x27;s templating engine performs the following conversions:</p>
+<h2>- is converted to &amp;gt;</h2>
+<h2>- &#x27; is converted to &amp;#x27;</h2>
+<h2>- &quot; is converted to &amp;quot;</h2>
+<h2>- &amp; is converted to &amp;amp;</h2>
+<p>This means that if you pass into the Django template above, it will be converted to &amp;lt;img src=x onerror=alert(&amp;#x27;XSS!&amp;#x27;)&amp;gt;, which is displayed as the following text:</p>
+<p>You searched for &amp;lt;img src=x onerror=alert(&#x27;XSS!&#x27;)&amp;gt;.</p>
+<p>Similarly, if you&#x27;re doing client-side rendering with React, values embedded in JSX are automatically encoded. For example, consider a JSX component like this:</p>
+<h2>If we pass into props.name, it will be rendered as:</h2>
+<h2>Hello, &amp;lt;img src=x onerror=alert(&#x27;XSS!&#x27;)&amp;gt;!</h2>
+<p>One of the most important parts of preventing XSS attacks is to use a well-regarded templating engine which performs robust output encoding, and read its documentation to understand any caveats about the protection it offers.</p>
+<h2>Document contexts</h2>
+<p>Even if you&#x27;re using a templating engine which automatically encodes HTML, you need to be aware of where in the document you are including untrusted content. For example, suppose you have a Django template like this:</p>
+<p>In this context, the input is inside tags, so the browser evaluates it as HTML. So you need to protect against the case where my_input is HTML that defines executable code, such as . The output encoding built into Django prevents this attack, by encoding characters like as the HTML entities &amp;lt; and &amp;gt;.</p>
+<h2>However, suppose the template is like this:</h2>
+<p>In this context the browser will treat the my_input variable as an HTML attribute. Because Django encodes quotes (&quot; → &amp;quot;, &#x27; → &amp;#x27;), the payload onmouseover=&quot;alert(&#x27;XSS&#x27;)&quot; will not execute. However, an unquoted payload like onmouseover=alert(1) (or using backticks, onmouseover=alert(XSS)) will still execute, because attribute values need not be quoted and backticks are not escaped by default.</p>
+<p>The browser uses different rules to process different parts of a web page — HTML elements and their content, HTML attributes, inline styles, inline scripts. The type of encoding that needs to be done is different depending on the context in which the input is being interpolated.</p>
+<p>What&#x27;s safe in one context may be unsafe in another, and it&#x27;s necessary to understand the context in which you are including untrusted content, and to implement any special handling that this demands.</p>
+<ul><li>HTML contexts: input inserted between the tags of most HTML elements (except for style or script) is interpreted as HTML. The encoding applied by template engines is mostly concerned with this context.</li><li>HTML attribute contexts: inserting input as HTML attribute values is sometimes safe and sometimes not, depending on the attribute. In particular, event handler attributes like onblur are unsafe, as is the src attribute of the iframe element.</li></ul>
+<p> It&#x27;s also important to quote placeholders for inserted attribute values, or an attacker may be able to insert an additional unsafe attribute in the value provided. For example, this template does not quote an inserted value:</p>
+<p> An attacker can exploit this to inject an event handler attribute, by using input like some_id onmouseover=alert(1). To prevent the attack, quote the placeholder:</p>
+<ul><li>JavaScript and CSS contexts: inserting input inside script or style tags is almost always unsafe.</li></ul>
+<h2>Sanitization</h2>
+<p>Templating engines typically allow developers to disable output encoding. This is necessary when developers want to insert untrusted content as HTML, not text. For example, in Django, the safe filter disables output encoding, and in React, dangerouslySetInnerHTML has the same effect.</p>
+<p>In this case it&#x27;s up to the developer to ensure that the content is safe, by sanitizing it.</p>
+<p>Sanitization is the process of removing unsafe features from a string of HTML: for example, script tags or inline event handlers. Since sanitization, like output encoding, is difficult to get right, it&#x27;s advisable to use a reputable third-party library for it. DOMPurify is recommended by many experts including OWASP.</p>
+<h2>For example, consider a string of HTML like:</h2>
+<h2>If we pass this to DOMPurify, it will return:</h2>
+<h2>Trusted types</h2>
+<p>Having a function that can sanitize a given input string is one thing, but finding all the places in a codebase where input strings need to be sanitized can in itself be a very hard problem.</p>
+<p>If you&#x27;re implementing client-side rendering in the browser, there are a number of Web APIs that are unsafe if called with unsanitized untrusted content.</p>
+<p>For example, the following APIs interpret their string arguments as HTML and use it to update the page DOM:</p>
+<ul><li>Element.innerHTML (which is also used internally by React&#x27;s dangerouslySetInnerHTML)</li><li>Element.outerHTML</li><li>Element.insertAdjacentHTML()</li><li>Document.write()</li></ul>
+<h2>Other APIs directly execute their arguments as JavaScript. For example:</h2>
+<ul><li>eval()</li><li>Window.setTimeout() and Window.setInterval()</li></ul>
+<p>The Trusted Types API enables a developer to be sure that input is always sanitized before being passed to one of these APIs.</p>
+<p>The key to enforcing the use of trusted types is the require-trusted-types-for CSP directive. If this directive is set, then passing string arguments to unsafe APIs will throw an exception:</p>
+<p>Instead, a developer must pass a trusted type to one of these APIs. A trusted type is an object created from a string by a TrustedTypePolicy object, whose implementation is defined by the developer. For example:</p>
+<p>The Trusted Types API does not provide a sanitization function: it is a framework in which a developer can be sure that a sanitization function that they provide has been called. In the example above, the developer uses DOMPurify as the sanitizer for HTML sinks, within the Trusted Types framework.</p>
+<h2>Deploying a CSP</h2>
+<p>Output encoding and sanitization are all about preventing malicious scripts from getting into a site&#x27;s pages. One of the main functions of a content security policy is to prevent malicious scripts from being executed even if they are in a site&#x27;s pages. That is, it is a backup in case the other defenses fail.</p>
+<p>The recommended approach to mitigating XSS with a CSP is a strict CSP, which uses a nonce or a hash to indicate to the browser which scripts it expects to see in the document. If an attacker manages to insert malicious elements, then they won&#x27;t have the correct nonce or hash, and the browser will not execute them. Additionally, various common XSS vectors are disallowed completely: inline event handlers, javascript: URLs, and APIs like eval() that execute their arguments as JavaScript.</p>
+<h2>Defense summary checklist</h2>
+<ul><li>When interpolating input into a page, either in the browser or in the server, use a templating engine that performs output encoding.</li><li>Be aware of the context in which you are interpolating input, and ensure that the appropriate output encoding will be performed in that context.</li><li>If you need to include input as HTML, sanitize it using a reputable library. If you&#x27;re doing this in the browser, use the trusted types framework to ensure that input is being processed by your sanitization function.</li><li>Implement a strict CSP.</li></ul>
+</article><footer>Content from MDN Web Docs, CC BY-SA 2.5.</footer></body></html>
