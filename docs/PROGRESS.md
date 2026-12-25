@@ -4,7 +4,7 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Current status
 
-- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Tasks 4.1–4.4 are merged (PRs #24–#27), and Tasks 4.5 and 4.6 are in review
+- **Current phase:** Phase 4 (Week 4, search), plan approved 2026-12-24 (D23–D29). Week 3 is merged (PRs #16–#23). Week 4 is complete (PRs #24–#29, checkpoint in Task 4.7). The Week 5 plan is waiting for approval
 - **Last updated:** 2026-12-24
 - **Local run status:** Verified from a fresh clone of `main` (`1dddb29`): install, all checks, builds, and a browser run of every Week 2 exit criterion
 - **Deployment status:** Not deployed
@@ -27,6 +27,42 @@ Use this file as the handoff between work sessions. Update it after every meanin
 - [ ] Tests and deployment
 
 ## Session log
+
+### 2026-12-24 — Task 4.7: Week 4 checkpoint and Week 5 plan
+
+**Goal:** check every Week 4 exit criterion on a fresh clone, measure search latency, and propose Week 5.
+
+**Done:**
+
+- **Fresh clone of `main` at `cef428f`:** format, lint and typecheck clean; tests 602/602 (shared 61, web 81, server 460); both builds succeed.
+- **Browser run on that clone:** 14 of 14 checks passed. They cover ingestion, the three modes, filters, the passage view, the empty state, isolation between users and the mobile layout.
+- **Latency sample:** 200 notes and 355 chunks, 17 queries per mode, using test embeddings.
+  - keyword: server p50 17.2 ms, p95 21.5 ms
+  - semantic: p50 10.1 ms, p95 13.1 ms
+  - hybrid: p50 16.7 ms, p95 19.9 ms
+  - Wall-clock times and the limits of the sample are in PHASE4_PLAN.
+- **`docs/PHASE5_PLAN.md`:** grounded answers with citations, tasks 5.1–5.6, and decisions D30–D36. These include the chat model and its cost per question (from list prices), the citation format, the context budget, and a minimum similarity score for meaning search.
+
+**Changed files:** `docs/PHASE4_PLAN.md` (status and checkpoint), `docs/PHASE5_PLAN.md` (new), `docs/DECISIONS.md`, `docs/PROGRESS.md`. No code changes.
+
+**Commands run:**
+
+```bash
+git clone … && pnpm install --frozen-lockfile
+pnpm format:check && pnpm lint && pnpm typecheck
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 602/602
+pnpm build
+# API, worker and web from the clone with EMBEDDING_PROVIDER=test, then the Playwright checks (14/14) and the latency script
+```
+
+**Known issues:**
+
+- **D33:** unrelated passages in meaning search (see PHASE5_PLAN).
+- **Not yet checked on your machine:** the real Voyage embeddings and fetching public websites (from Week 3).
+
+**Next exact task:**
+
+- **Task 5.1:** the conversation and message models and the conversation API, once PHASE5_PLAN is approved.
 
 ### 2026-12-24 — Task 4.6: search UI
 
