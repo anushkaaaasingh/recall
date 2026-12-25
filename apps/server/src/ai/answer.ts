@@ -3,6 +3,7 @@
  * there is evidence, and validate its citations. Shared by POST /api/ai/ask and the answer
  * evaluation (Task 6.3), so both measure and run the same logic. Nothing here is persisted.
  */
+import { normalizeAnswerText } from "@recall/shared";
 import type { Types } from "mongoose";
 import type { Logger } from "pino";
 import type { SemanticSearch } from "../search/semantic";
@@ -64,7 +65,7 @@ export async function answerQuestion(
         )
       : undefined;
   const resolved = result
-    ? resolveCitations(result.answer, result.citationIds, context.sources)
+    ? resolveCitations(normalizeAnswerText(result.answer), result.citationIds, context.sources)
     : { content: NO_EVIDENCE_ANSWER, citations: [], dropped: 0 };
   // The model saying "insufficient" wins; so does an answer that cites nothing it was given.
   const insufficientEvidence =

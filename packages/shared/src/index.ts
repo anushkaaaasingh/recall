@@ -7,3 +7,4 @@ export * from "./schemas/documents";
 export * from "./schemas/search";
 export * from "./types/api";
 export * from "./validation";
+export * from "./text/answerText";
