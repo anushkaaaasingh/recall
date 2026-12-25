@@ -33,7 +33,34 @@ A user should be able to save a source, let Recall process it, find it later usi
 
 Phase 1 (Week 1): sign up, sign in, sign out and a protected dashboard work locally. Library, search and AI features are not built yet. Do not treat planned features as implemented until they exist and have been tested.
 
-## Local setup
+## Run Recall on your computer
+
+Recall runs entirely on your own computer and costs nothing. Answers and search by meaning use free models through Ollama, so nothing you save leaves your machine.
+
+**Once:**
+
+1. Install [Node.js 24](https://nodejs.org/), [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [Ollama](https://ollama.com/download), then start Docker and Ollama.
+2. In this folder:
+
+   ```bash
+   corepack enable               # provides pnpm
+   pnpm install
+   cp .env.example .env          # the defaults work as they are
+   ollama pull embeddinggemma    # search by meaning (about 600 MB)
+   ollama pull gemma4:e4b        # answers (a few GB)
+   ```
+
+**Every time:**
+
+```bash
+pnpm start:local
+```
+
+It checks Docker, Ollama and both models, and if anything is missing it says exactly what to run. Then it starts MongoDB and Redis, creates the database indexes, and runs the API, the worker and the web app together. Open http://localhost:5173 and create your account. Ctrl+C stops Recall, and `docker compose stop` also stops the databases.
+
+**What to expect:** on a computer without a graphics chip, an answer can take a minute or more, and saving a long PDF takes a while to index. With a graphics chip, or for better answers, set `CHAT_MODEL=qwen3.5:9b` in `.env` and run `ollama pull qwen3.5:9b`.
+
+## Development setup
 
 ### Prerequisites
 
@@ -57,7 +84,7 @@ Recall runs entirely on your computer and costs nothing: answers and search by m
 
 `pnpm smoke:embeddings` checks the embedding model and its dimensions, and `pnpm smoke:chat` checks that the answer model returns cited, structured answers. Both use fixed sample text, never your data.
 
-Run `pnpm db:indexes` again after changing `EMBEDDING_DIMENSIONS`, and once against the production database after each deploy that adds indexes.
+Run `pnpm db:indexes` again after changing `EMBEDDING_DIMENSIONS` or the embedding model, then use Retry on items so they're indexed with the new model.
 
 ### Run the API
 

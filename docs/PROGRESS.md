@@ -28,6 +28,46 @@ Use this file as the handoff between work sessions. Update it after every meanin
 
 ## Session log
 
+### 2026-12-25 — Task 6.5 (local): one-command start
+
+**Goal:** run Recall on the user's computer with one command, at zero cost (it replaces the deployment task).
+
+**Done:**
+
+- **`apps/server/src/scripts/lib/preflight.ts`:** Ollama checks (running, and each configured model installed, with `:latest` matching) and formatted results with fixes.
+- **`apps/server/src/scripts/startLocal.ts`** and the `start:local` scripts: checks `.env`, Docker and Ollama, starts MongoDB and Redis and waits for them to be healthy, creates the indexes, then runs the API, worker and web app together, stopping them together.
+- **README:** a "Run Recall on your computer" guide with one-time steps and `pnpm start:local`.
+- **DECISIONS** updated.
+
+**Tests:** `test/preflight.test.ts` (5) covers model-name matching, which providers need Ollama, all checks passing, a missing model with its `ollama pull` fix, and Ollama unreachable or erroring.
+
+**Manual runs here:**
+
+- **No `.env`:** prints the `cp .env.example .env` fix.
+- **Default `.env`, no Ollama in this environment:** "✗ Ollama: not reachable" with the install fix, exit 1.
+- **Port 6379 taken:** led to the new port-conflict message.
+- **Test providers:**
+  - Docker was confirmed, then MongoDB and Redis started and the indexes were created.
+  - `/api/health` returned 200 and the web app returned 200.
+  - On stop, all three processes exited and none were left behind.
+
+**Commands run:**
+
+```bash
+pnpm format:check && pnpm lint && pnpm typecheck   # clean
+MONGOMS_SYSTEM_BINARY=/opt/mongo-bin/mongod pnpm test   # 722 passed: shared 67, web 91, server 564
+pnpm start:local   # as above
+```
+
+**Known issues:**
+
+- **Not yet run with real Ollama models:** do this on your computer.
+- **Windows:** child processes are spawned through the shell. This hasn't been tested on Windows.
+
+**Next exact task:**
+
+- **Task 6.6:** the launch check on your computer. Run `pnpm start:local`, `pnpm smoke:chat`, `pnpm eval:retrieval` and `pnpm eval:answers` with the local models, record the real numbers in the README, and tune `SEMANTIC_MIN_SCORE`.
+
 ### 2026-12-25 — Task 6.4b: free local models with Ollama
 
 **Goal:** zero-cost answers and search by meaning on the user's own computer (decided in this thread).
