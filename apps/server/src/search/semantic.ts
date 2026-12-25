@@ -68,6 +68,9 @@ export function vectorFilter(userId: Types.ObjectId, model: string, filters: Sea
       collectionIds: { $eq: new Types.ObjectId(filters.collectionId) },
     });
   }
+  if (filters.documentId) {
+    clauses.push({ documentId: { $eq: new Types.ObjectId(filters.documentId) } });
+  }
   return { $and: clauses };
 }
 
@@ -77,6 +80,11 @@ export interface SemanticSearchDeps {
   connection: Connection;
   /** How long a "ready" index check is trusted, so search doesn't list indexes every query. */
   indexCheckTtlMs?: number;
+  /**
+   * Drop hits scoring below this (D33). Unset means keep all: the right value depends on the
+   * embedding model, so it is calibrated with real embeddings before it's turned on.
+   */
+  minScore?: number | undefined;
   now?: () => number;
 }
 
@@ -85,6 +93,7 @@ export function createSemanticSearch({
   cache,
   connection,
   indexCheckTtlMs = 30_000,
+  minScore,
   now = Date.now,
 }: SemanticSearchDeps) {
   let readyUntil = 0;
@@ -135,11 +144,13 @@ export function createSemanticSearch({
       throw err;
     }
     return {
-      hits: rows.map((r) => ({
-        chunkId: r._id.toString(),
-        documentId: r.documentId.toString(),
-        score: r.score,
-      })),
+      hits: rows
+        .filter((r) => minScore === undefined || r.score >= minScore)
+        .map((r) => ({
+          chunkId: r._id.toString(),
+          documentId: r.documentId.toString(),
+          score: r.score,
+        })),
       cachedQueryVector,
     };
   };

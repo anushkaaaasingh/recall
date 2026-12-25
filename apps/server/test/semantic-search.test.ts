@@ -146,6 +146,24 @@ describe("semantic search", () => {
     expect(await chunkIds({ tags: ["ml", "ranking"] })).toEqual([ids.a]);
     expect(await chunkIds({ collectionId: papers.toString() })).toEqual([ids.a]);
     expect(await chunkIds({ types: ["url"] })).toEqual([]);
+    expect(await chunkIds({ documentId: docs.b.toString() })).toEqual([ids.b]);
+  });
+
+  it("drops hits below the minimum score when one is set (D33)", async () => {
+    const { run: all } = search();
+    const scores = (await all(ada, "east", { limit: 10 })).hits.map((h) => h.score);
+    const cut = ((scores[0] ?? 1) + (scores[2] ?? 0)) / 2;
+    const embeddings = fakeEmbeddings();
+    const strict = createSemanticSearch({
+      embeddings,
+      cache: new QueryVectorCache(),
+      connection: mongoose.connection,
+      minScore: cut,
+    });
+    const kept = (await strict(ada, "east", { limit: 10 })).hits;
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(scores.length);
+    expect(kept.every((h) => h.score >= cut)).toBe(true);
   });
 
   it("respects the limit", async () => {
