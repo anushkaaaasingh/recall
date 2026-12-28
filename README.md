@@ -150,12 +150,17 @@ MONGOMS_SYSTEM_BINARY=/path/to/mongod pnpm test
 
 CI (`.github/workflows/ci.yml`) runs the same four commands plus `pnpm build` on every push to `main` and every pull request.
 
+## Product website
+
+`site/` is the public page that introduces Recall and shows how to install it. The app itself stays local. It's plain HTML and CSS with no build step, so opening `site/index.html` previews it. `.github/workflows/site.yml` publishes it to https://anushkaaaasingh.github.io/recall/ when a change to `site/` reaches `main` (this needs **Settings > Pages > Source** set to **GitHub Actions**).
+
 ## Repository layout
 
 ```text
 apps/web          React app: library, search, Ask, collections, auth
 apps/server       Express API (src/api.ts), BullMQ worker (src/worker.ts), scripts (src/scripts)
 packages/shared   Zod schemas, types and error codes shared by web and server
+site/             Product website (plain HTML and CSS, published to GitHub Pages)
 eval/             Evaluation corpus and labelled questions
 docs/             Specifications, weekly plans, decisions and progress log
 ```

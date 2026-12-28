@@ -1,0 +1,495 @@
+/* Recall's product website. Blue, ink and highlighter yellow come from the app's own tokens. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --blue: #2f4fd1;
+  --blue-deep: #203794;
+  --yellow: #ffe45c;
+  --ink: #16181d;
+  --muted: #4b5260;
+  --line: #d9dde3;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font:
+    17px/1.55 "Schibsted Grotesk",
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+
+.band {
+  padding-block: clamp(56px, 8vw, 112px);
+  padding-inline: max(20px, calc((100% - 1200px) / 2), 5vw);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(42px, 5.6vw, 72px);
+}
+
+h2 {
+  font-size: clamp(31px, 4vw, 50px);
+}
+
+h3 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.small {
+  font-size: 15px;
+}
+
+.lead {
+  font-size: clamp(18px, 1.7vw, 21px);
+  margin-top: 18px;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 1;
+  background: #fff;
+  padding: 12px 16px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* First screen */
+.hero {
+  background: var(--blue);
+  color: #fff;
+  padding-block: 0;
+  overflow: hidden;
+}
+
+.hero a {
+  color: #fff;
+}
+
+.hero :focus-visible {
+  outline-color: var(--yellow);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 18px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  font-weight: 550;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 28px 64px;
+  align-items: end;
+  padding-block: clamp(36px, 5vw, 72px) clamp(36px, 4vw, 56px);
+}
+
+.intro p {
+  font-size: clamp(18px, 1.6vw, 20px);
+}
+
+.intro .small {
+  font-size: 15px;
+}
+
+mark {
+  background: linear-gradient(transparent 14%, var(--yellow) 14% 94%, transparent 94%);
+  color: var(--ink);
+  padding: 0 0.1em;
+  margin-inline: -0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 24px 14px;
+}
+
+.hero .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 8px;
+  border: 2px solid var(--yellow);
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.hero .button.quiet {
+  background: none;
+  border-color: rgb(255 255 255 / 0.6);
+  color: #fff;
+}
+
+.hero .button:hover {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ink);
+}
+
+.shot {
+  display: block;
+}
+
+.shot img {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.hero .shot img {
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 0 0 8px rgb(255 255 255 / 0.18);
+}
+
+/* Features */
+.features {
+  display: grid;
+  gap: clamp(64px, 9vw, 128px);
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 32px clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+
+.flip {
+  grid-template-columns: 1.7fr 1fr;
+}
+
+.flip > .shot {
+  order: -1;
+}
+
+.feature p {
+  margin-top: 16px;
+}
+
+.feature .shot img {
+  border: 1px solid var(--line);
+}
+
+/* Ask */
+.ask {
+  background: var(--yellow);
+}
+
+.ask ol {
+  list-style: none;
+  margin: clamp(36px, 5vw, 64px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px clamp(24px, 4vw, 56px);
+}
+
+.ask li {
+  border-top: 3px solid var(--ink);
+  padding-top: 18px;
+}
+
+.ask li p {
+  margin-top: 8px;
+}
+
+/* Privacy */
+.private {
+  background: var(--blue-deep);
+  color: #fff;
+}
+
+.private,
+.questions {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 28px clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+
+.private p {
+  font-size: clamp(18px, 1.7vw, 21px);
+}
+
+.private p + p {
+  margin-top: 16px;
+}
+
+/* Setup */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: clamp(36px, 5vw, 64px) 0 0;
+  padding: 0;
+}
+
+.steps > li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 20px clamp(32px, 5vw, 80px);
+  border-top: 1px solid var(--line);
+  padding-block: 32px;
+}
+
+.steps h3::before {
+  content: counter(step) ". ";
+}
+
+.steps p {
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 32px;
+}
+
+.tools a {
+  display: inline-block;
+  font-size: 19px;
+  font-weight: 650;
+  padding-block: 4px;
+}
+
+.tools span {
+  display: block;
+  color: var(--muted);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.steps p code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.code {
+  position: relative;
+  align-self: start;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 10px;
+}
+
+pre {
+  margin: 0;
+  padding: 22px 104px 22px 24px;
+  overflow-x: auto;
+  line-height: 1.8;
+}
+
+.code button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #343842;
+  color: #fff;
+  font:
+    600 15px/1 "Schibsted Grotesk",
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.code button:hover {
+  background: #4b5260;
+}
+
+/* Questions */
+.questions {
+  background: #f1f3fb;
+}
+
+details {
+  border-top: 1px solid #c3caea;
+}
+
+details:last-child {
+  border-bottom: 1px solid #c3caea;
+}
+
+summary {
+  padding-block: 18px;
+  font-size: 19px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+details p {
+  padding-bottom: 22px;
+}
+
+footer {
+  background: var(--ink);
+  color: #fff;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  align-items: center;
+}
+
+footer.band {
+  padding-block: 48px;
+}
+
+footer a {
+  color: #fff;
+}
+
+footer .small {
+  grid-column: 1 / -1;
+  color: #c4c8d0;
+}
+
+footer .small a {
+  color: inherit;
+}
+
+footer :focus-visible,
+.code :focus-visible {
+  outline-color: var(--yellow);
+}
+
+@media (max-width: 860px) {
+  .intro,
+  .feature,
+  .flip,
+  .private,
+  .questions,
+  .steps > li,
+  .ask ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flip > .shot {
+    order: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .top .wide {
+    display: none;
+  }
+
+  .tools,
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  pre {
+    padding: 68px 20px 20px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
